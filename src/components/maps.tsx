@@ -1,0 +1,111 @@
+/* Real-world maps on MapLibre GL with CARTO's free vector basemaps: the same engine and tiles mapcn uses, no API key.
+   Swap the style URLs (VITE_MAP_STYLE_LIGHT / _DARK) for MapTiler, Stadia or your own style to change the look. */
+import { useEffect, useRef } from 'react';
+import * as maplibregl from 'maplibre-gl';
+type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { outline, type Ride } from '../lib/ride';
+
+const LIGHT = import.meta.env.VITE_MAP_STYLE_LIGHT || 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const DARK = import.meta.env.VITE_MAP_STYLE_DARK || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const isDark = () => true; // RideLog is a night-mode app: dark basemap everywhere
+
+function cssColor(v: string) { const p = document.createElement('i'); p.style.color = v; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c }
+function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom = 13) {
+  const map = new maplibregl.Map({ container: el, style: isDark() ? DARK : LIGHT, center, zoom, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.touchZoomRotate.disableRotation();
+  // If the basemap can't load (offline, blocked), fall back to a plain background so the route still draws.
+  let fellBack = false;
+  map.on('error', (e: any) => {
+    if (fellBack || map.isStyleLoaded()) return;
+    const msg = String(e?.error?.message ?? '');
+    if (!/style|Failed to fetch|NetworkError|load/i.test(msg)) return;
+    fellBack = true;
+    map.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': cssColor('var(--surface)') } }] });
+  });
+  return map;
+}
+function el(cls: string, text?: string | number) { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = String(text); return d }
+const pin = (n: number) => el('pin', n);
+const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) f(); else map.once('style.load', f) };
+
+/** The map shown while riding: the track grows, the blue dot follows you, brake pins drop in. */
+export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: { lat: number; lng: number }[]; brakes: { lat: number; lng: number }[]; className?: string; bottom?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; pins: number; centered: boolean } | null>(null);
+  useEffect(() => {
+    const map = makeMap(box.current!);
+    const s = { map, ready: false, pins: 0, centered: false }; st.current = s;
+    onLoad(map, () => {
+      map.addSource('track', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } });
+      map.addLayer({ id: 'track-casing', type: 'line', source: 'track', paint: { 'line-color': '#0b0b0a', 'line-width': 10 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      map.addLayer({ id: 'track', type: 'line', source: 'track', paint: { 'line-color': cssColor('var(--r2)'), 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      s.ready = true;
+    });
+    return () => { map.remove(); st.current = null };
+  }, []);
+  useEffect(() => { st.current?.map.setPadding({ top: 0, left: 0, right: 0, bottom }) }, [bottom]);
+  useEffect(() => {
+    const s = st.current; if (!s) return;
+    const last = pts[pts.length - 1];
+    if (s.ready) (s.map.getSource('track') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(p => [p.lng, p.lat]) } });
+    if (last) {
+      const ll: LngLatLike = [last.lng, last.lat];
+      if (!s.me) s.me = new maplibregl.Marker({ element: el('me') }).setLngLat(ll).addTo(s.map); else s.me.setLngLat(ll);
+      if (!s.centered) { s.map.jumpTo({ center: ll, zoom: 16 }); s.centered = true }
+      else {
+        // keep the dot inside the part of the map that isn't covered by the stats card
+        const pt = s.map.project(ll), c = s.map.getContainer(), pad = s.map.getPadding();
+        const x0 = pad.left ?? 0, x1 = c.clientWidth - (pad.right ?? 0), y0 = pad.top ?? 0, y1 = c.clientHeight - (pad.bottom ?? 0), mx = (x1 - x0) * .2, my = (y1 - y0) * .2;
+        if (pt.x < x0 + mx || pt.x > x1 - mx || pt.y < y0 + my || pt.y > y1 - my) s.map.easeTo({ center: ll, duration: 400 });
+      }
+    }
+    for (; s.pins < brakes.length; s.pins++) new maplibregl.Marker({ element: pin(s.pins + 1) }).setLngLat([brakes[s.pins].lng, brakes[s.pins].lat]).addTo(s.map);
+  });
+  return <div className={className} ref={box} />;
+}
+
+const band = (k: number, max: number) => { if (!max) return 1; const f = k / Math.max(max, 1); return f < .4 ? 0 : f < .75 ? 1 : 2 };
+
+/** The finished ride: route coloured by speed, start and finish flags, numbered brake pins. */
+export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }: { ride: Ride; className?: string; ghost?: [number, number] | null; focus?: { lat: number; lng: number; n: number } | null; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
+  const box = useRef<HTMLDivElement>(null);
+  const st = useRef<{ map: MLMap; ghost?: Marker } | null>(null);
+  useEffect(() => {
+    const pts = ride.pts ?? outline(ride).map(([a, b]) => [a, b, 0, ride.avg] as [number, number, number, number]); if (pts.length < 2) return;
+    let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+    for (const p of pts) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); s = Math.min(s, p[0]); n = Math.max(n, p[0]) }
+    const map = makeMap(box.current!, [(w + e) / 2, (s + n) / 2]);
+    map.fitBounds([[w, s], [e, n]], { padding, duration: 0 });
+    st.current = { map };
+    // split the track into runs of the same speed band so each run gets its own colour
+    const feats: any[] = []; let run: number[][] = [], cur = -1;
+    // colour by a ~10 s rolling average, so GPS jitter doesn't chop the line into dashes
+    const sm = pts.map((_, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 5); j <= Math.min(pts.length - 1, i + 5); j++) { t += pts[j][3]; n++ } return t / n });
+    for (let i = 0; i < pts.length; i++) { const p = pts[i], b = band(sm[i], ride.max); if (b !== cur) { if (run.length > 1) feats.push({ type: 'Feature', properties: { b: cur }, geometry: { type: 'LineString', coordinates: run } }); run = run.length ? [run[run.length - 1]] : []; cur = b } run.push([p[1], p[0]]) }
+    if (run.length > 1) feats.push({ type: 'Feature', properties: { b: cur }, geometry: { type: 'LineString', coordinates: run } });
+    onLoad(map, () => {
+      map.addSource('ride', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
+      map.addLayer({ id: 'ride-casing', type: 'line', source: 'ride', paint: { 'line-color': '#0b0b0a', 'line-width': 11, 'line-opacity': .95 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      map.addLayer({ id: 'ride', type: 'line', source: 'ride', paint: { 'line-color': ['match', ['get', 'b'], 0, cssColor('var(--r1)'), 1, cssColor('var(--r2)'), cssColor('var(--r3)')], 'line-width': 6 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    });
+    new maplibregl.Marker({ element: el('flag') }).setLngLat([pts[0][1], pts[0][0]]).addTo(map);
+    new maplibregl.Marker({ element: el('flag end') }).setLngLat([pts[pts.length - 1][1], pts[pts.length - 1][0]]).addTo(map);
+    ride.brakes.forEach((b, i) => {
+      const pop = new maplibregl.Popup({ offset: 16, closeButton: false });
+      const body = document.createElement('div'); const strong = document.createElement('b'); strong.textContent = `Hard brake ${i + 1}`;
+      body.append(strong, document.createElement('br'), `${b.from} to ${b.to} km/h, ${b.g.toFixed(2)} g`); pop.setDOMContent(body);
+      new maplibregl.Marker({ element: pin(i + 1) }).setLngLat([b.lng, b.lat]).setPopup(pop).addTo(map);
+    });
+    return () => { map.remove(); st.current = null };
+  }, [ride]);
+  useEffect(() => {
+    const s = st.current; if (!s || !ghost) return;
+    const ll: LngLatLike = [ghost[1], ghost[0]];
+    if (!s.ghost) s.ghost = new maplibregl.Marker({ element: el('ghostdot') }).setLngLat(ll).addTo(s.map); else s.ghost.setLngLat(ll);
+    if (!s.map.getBounds().contains(ll)) s.map.jumpTo({ center: ll });
+  }, [ghost]);
+  useEffect(() => { const s = st.current; if (s && focus) s.map.flyTo({ center: [focus.lng, focus.lat], zoom: 17, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 }) }, [focus]);
+  return <div className={className} ref={box} />;
+}
