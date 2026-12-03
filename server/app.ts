@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { auth } from './auth';
-import { db, schema } from './db/client';
+import { auth } from './auth.js';
+import { db, schema } from './db/client.js';
 
 type Vars = { userId: string };
 const app = new Hono<{ Variables: Vars }>().basePath('/api');

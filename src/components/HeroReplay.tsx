@@ -20,23 +20,26 @@ export function HeroReplay() {
     raf.current = requestAnimationFrame(f); return () => cancelAnimationFrame(raf.current);
   }, [pts.length, reduce]);
 
-  const W = 960, H = 560, k = Math.cos(pts[0][0] * Math.PI / 180);
+  // phones get a squarer map with the route centred above the stats; wide screens leave room for the card on the left
+  const [narrow, setNarrow] = useState(() => typeof matchMedia !== 'undefined' && !matchMedia('(min-width: 768px)').matches);
+  useEffect(() => { const m = matchMedia('(min-width: 768px)'); const f = () => setNarrow(!m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, []);
+  const W = narrow ? 600 : 960, H = narrow ? 440 : 560, k = Math.cos(pts[0][0] * Math.PI / 180);
   const geo = useMemo(() => {
     let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
     for (const p of pts) { a = Math.min(a, p[1] * k); b = Math.max(b, p[1] * k); c = Math.min(c, p[0]); d = Math.max(d, p[0]) }
     // route sits in the right two thirds, leaving room for the stats card on the left
-    const L = 380, R = W - 50, T = 50, B = H - 50;
+    const L = narrow ? 40 : 380, R = W - (narrow ? 40 : 50), T = 40, B = H - 40;
     const sc = Math.min((R - L) / (b - a), (B - T) / (d - c)), ox = L + (R - L - (b - a) * sc) / 2, oy = T + (B - T - (d - c) * sc) / 2;
-    const X = (lng: number) => ox + (lng * k - a) * sc, Y = (lat: number) => H - oy - (lat - c) * sc + T - 50;
+    const X = (lng: number) => ox + (lng * k - a) * sc, Y = (lat: number) => H - oy - (lat - c) * sc + T - 40;
     return { X, Y, xy: pts.map(p => [X(p[1]), Y(p[0])] as const) };
-  }, [pts]);
+  }, [pts, W, H, narrow]);
   const path = (n: number) => { let s = ''; for (let j = 0; j <= n; j += 2) s += (j ? 'L' : 'M') + geo.xy[j][0].toFixed(1) + ' ' + geo.xy[j][1].toFixed(1); return s };
   const streets = useMemo(() => {
     let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; const out: string[] = [];
     for (let n = 0; n < 16; n++) { const y = r() * H, y2 = y + (r() - .5) * 160; out.push(`M-20 ${y.toFixed(0)} L${W + 20} ${y2.toFixed(0)}`) }
     for (let n = 0; n < 20; n++) { const x = r() * W, x2 = x + (r() - .5) * 160; out.push(`M${x.toFixed(0)} -20 L${x2.toFixed(0)} ${H + 20}`) }
     return out;
-  }, []);
+  }, [W, H]);
   const p = pts[i], seen = ride.brakes.filter(b => b.s <= p[2]);
   const distSoFar = ride.dist * (p[2] / pts[pts.length - 1][2]);
   const top = useMemo(() => { const m: number[] = []; let x = 0; for (const q of pts) { x = Math.max(x, q[3]); m.push(x) } return m }, [pts]);
@@ -44,7 +47,7 @@ export function HeroReplay() {
     <div className="relative overflow-hidden rounded-[22px] border bg-surface shadow-float md:rounded-[28px]">
       <div className="flex items-center gap-3 border-b px-4 py-3 text-sm"><Logo className="text-[15px]" /><span className="ml-auto flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs"><span className="rec-dot size-1.5 rounded-full bg-primary" />Recording</span></div>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="block aspect-[4/3] w-full md:aspect-[960/560]" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <g stroke="var(--light)" strokeOpacity=".06" fill="none">{streets.map((d, j) => <path key={j} d={d} strokeWidth={j % 5 ? 3 : 9} />)}</g>
           <path d={path(pts.length - 1)} fill="none" stroke="var(--light)" strokeOpacity=".14" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
           <path d={path(i)} fill="none" stroke="var(--light)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
@@ -53,7 +56,7 @@ export function HeroReplay() {
           <circle cx={geo.xy[i][0]} cy={geo.xy[i][1]} r="26" fill="var(--amber)" opacity=".18" />
           <circle cx={geo.xy[i][0]} cy={geo.xy[i][1]} r="9" fill="var(--amber)" stroke="var(--ink)" strokeWidth="3.5" />
         </svg>
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl border bg-card/90 p-4 backdrop-blur md:inset-x-auto md:top-5 md:bottom-auto md:left-5 md:w-[300px]">
+        <div className="border-t bg-card p-4 md:absolute md:top-5 md:left-5 md:w-[300px] md:rounded-2xl md:border">
           <div className="flex items-center justify-between text-xs text-muted-foreground"><span>Speed</span><span className="num">{clock(p[2])}</span></div>
           <div className="num mt-1 text-6xl leading-none font-semibold tracking-tighter">{kmh(p[3])}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">km/h</span></div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-sm">

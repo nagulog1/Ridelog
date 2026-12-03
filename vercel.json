@@ -4,7 +4,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/|assets/|sw.js|manifest.webmanifest|icon.svg).*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/|assets/|sw.js|manifest.webmanifest|icon.svg).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "regions": [
+    "sin1"
   ]
 }
