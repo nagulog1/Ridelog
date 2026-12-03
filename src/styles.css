@@ -102,3 +102,7 @@
 .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(1.6); }
 .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--ink) 70%, transparent) !important; color: var(--muted-foreground); }
 .maplibregl-ctrl-attrib a { color: inherit; }
+
+/* Stock photos are graded into the palette: monochrome and dark, so lime stays the only colour on the page. */
+.photo-dark { filter: grayscale(1) contrast(1.15) brightness(.62); }
+.photo-deep { filter: grayscale(1) contrast(1.2) brightness(.42); }

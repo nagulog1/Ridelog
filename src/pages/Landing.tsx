@@ -4,6 +4,7 @@ import { useSession } from '../lib/auth';
 import { buttonVariants } from '../components/ui/button';
 import { Logo } from '../components/Logo';
 import { HeroReplay } from '../components/HeroReplay';
+import { Photo, photos, type PhotoKey } from '../components/Photo';
 import { cn } from '../lib/utils';
 
 const faq = [
@@ -36,6 +37,10 @@ export default function Landing() {
 
       <main>
         <section className="relative isolate px-4 pt-14 md:px-6 md:pt-24">
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-20 h-[620px] md:h-[760px]">
+            <Photo k="wetStreet" eager grade="deep" />
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--ink)_55%,transparent),color-mix(in_srgb,var(--ink)_35%,transparent)_40%,var(--ink))]" />
+          </div>
           <div className="grain -z-10" />
           <Arc className="top-[44%] -z-10 h-[900px] w-[1500px] md:top-[38%]" />
           <div className="mx-auto max-w-3xl text-center">
@@ -80,6 +85,21 @@ export default function Landing() {
           </Feature>
         </section>
 
+        <section className="mx-auto max-w-6xl px-4 pb-24 md:px-6 md:pb-32">
+          <h2 className="max-w-xl text-4xl font-semibold tracking-tight md:text-5xl">Any ride, any road</h2>
+          <p className="mt-4 max-w-[52ch] text-lg text-muted-foreground">Motorbike, bicycle or scooter. If it moves and your phone comes along, RideLog keeps the log.</p>
+          <div className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
+            {([['vegas', 'City commutes', 'See which junctions make you brake every morning.'], ['bikeMilan', 'Bike rides', 'Pocket the phone and pedal. The route draws itself.'], ['openRoad', 'Open roads', 'Long rides, top speeds and every stop, kept for later.']] as [PhotoKey, string, string][]).map(([k, t, d]) => (
+              <figure key={k} className="relative aspect-[3/4] w-[78%] shrink-0 snap-center overflow-hidden rounded-3xl border md:w-auto">
+                <Photo k={k} sizes="(min-width: 768px) 33vw, 80vw" />
+                <figcaption className="absolute inset-x-0 bottom-0 bg-[linear-gradient(to_top,var(--ink),transparent)] p-5 pt-16">
+                  <div className="text-xl font-semibold">{t}</div>
+                  <p className="mt-1 text-sm text-muted-foreground">{d}</p>
+                </figcaption>
+              </figure>))}
+          </div>
+        </section>
+
         <section id="how" className="border-y bg-card/50">
           <div className="mx-auto max-w-6xl px-4 py-24 md:px-6">
             <h2 className="max-w-xl text-4xl font-semibold tracking-tight md:text-5xl">Ready before you’ve buckled up</h2>
@@ -108,7 +128,8 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="relative isolate overflow-hidden border-t px-4 py-28 text-center md:px-6">
+        <section className="relative isolate overflow-hidden border-t px-4 py-32 text-center md:px-6 md:py-40">
+          <div aria-hidden="true" className="absolute inset-0 -z-20"><Photo k="lightTrails" grade="deep" /><div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--ink)_40%,transparent),var(--ink)_85%)]" /></div>
           <Arc className="top-[55%] -z-10 h-[700px] w-[1200px]" />
           <h2 className="mx-auto max-w-2xl text-4xl font-semibold tracking-tight md:text-6xl">Your next ride writes itself</h2>
           <p className="mx-auto mt-4 max-w-[46ch] text-lg text-muted-foreground">Try the demo ride now. Create an account when you want your rides on every device.</p>
@@ -119,7 +140,9 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground md:px-6"><Logo className="text-foreground" /><nav className="flex gap-5"><Link to="/app" className="hover:text-foreground">Ride</Link><Link to="/login" className="hover:text-foreground">Sign in</Link><a href="#faq" className="hover:text-foreground">Questions</a></nav><span>Set it up before you set off.</span></div></footer>
+      <footer className="border-t"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground md:px-6"><Logo className="text-foreground" /><nav className="flex gap-5"><Link to="/app" className="hover:text-foreground">Ride</Link><Link to="/login" className="hover:text-foreground">Sign in</Link><a href="#faq" className="hover:text-foreground">Questions</a></nav><span>Set it up before you set off.</span></div>
+        <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-muted-foreground md:px-6">Photos on Unsplash by {(['wetStreet', 'vegas', 'bikeMilan', 'openRoad', 'lightTrails'] as PhotoKey[]).map((k, i, a) => <span key={k}><a className="underline underline-offset-2 hover:text-foreground" href={photos[k].page} target="_blank" rel="noreferrer">{photos[k].by}</a>{i < a.length - 2 ? ', ' : i === a.length - 2 ? ' and ' : '.'}</span>)}</p>
+      </footer>
     </div>
   );
 }
