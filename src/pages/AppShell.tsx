@@ -40,10 +40,10 @@ const tabs = [
 function Header({ floating }: { floating: boolean }) {
   const { live } = useRecorder();
   return (
-    <header className={cn('z-20 flex items-center gap-3 px-4 py-3 md:px-6', floating ? 'pointer-events-none absolute inset-x-0 top-0' : 'border-b bg-background/85 backdrop-blur')}>
-      <Link to={live ? '/app' : '/'} aria-label="RideLog home" className={cn('pointer-events-auto rounded-xl', floating && 'bg-card/90 px-3 py-2 shadow-float backdrop-blur')}><Logo /></Link>
+    <header className={cn('z-20 flex items-center gap-3 px-4 py-3 md:px-6', floating ? 'pointer-events-none absolute inset-x-0 top-0' : 'border-b bg-background')}>
+      <Link to={live ? '/app' : '/'} aria-label="RideLog home" className={cn('pointer-events-auto rounded-xl', floating && 'bg-card px-3 py-2 shadow-float')}><Logo /></Link>
       <nav aria-label="Main" className="pointer-events-auto ml-4 hidden gap-1 rounded-xl md:flex">
-        {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card/90 shadow-float backdrop-blur', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}</NavLink>)}
+        {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card shadow-float', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}</NavLink>)}
       </nav>
       <div className="pointer-events-auto ml-auto"><Account floating={floating} /></div>
     </header>

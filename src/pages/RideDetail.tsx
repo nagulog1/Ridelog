@@ -37,7 +37,7 @@ export default function RideDetail() {
       <div className="relative h-[46dvh] md:sticky md:top-0 md:h-full">
         {full ? <RideMap ride={full} ghost={ghost} focus={focus} padding={48} /> : <div className="map grid place-items-center"><p className="text-sm text-muted-foreground">{loadErr ?? 'Loading the route…'}</p></div>}
         <Link to="/app/rides" aria-label="Back to rides" className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'absolute top-3 left-3 rounded-full shadow-float')}><ArrowLeft /></Link>
-        <div className="absolute bottom-3 left-3 flex gap-3 rounded-full bg-card/90 px-3 py-1.5 text-xs shadow-float backdrop-blur">
+        <div className="absolute bottom-3 left-3 flex gap-3 rounded-full bg-card px-3 py-1.5 text-xs shadow-float">
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r1" />Slow</span>
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r2" />Cruising</span>
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r3" />Fastest</span>

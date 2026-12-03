@@ -23,7 +23,7 @@ export default function Landing() {
   const primary = data ? { to: '/app', label: 'Open RideLog' } : { to: '/app', label: 'Start a demo ride' };
   return (
     <div className="min-h-dvh overflow-x-clip">
-      <header className="sticky top-0 z-30 border-b border-transparent bg-background/70 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-transparent bg-background">
         <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3.5 md:px-6">
           <Link to="/" aria-label="RideLog home"><Logo /></Link>
           <nav className="hidden gap-6 text-sm text-muted-foreground md:flex"><a className="hover:text-foreground" href="#how">How it works</a><a className="hover:text-foreground" href="#after">After the ride</a><a className="hover:text-foreground" href="#faq">Questions</a></nav>
