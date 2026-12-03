@@ -1,0 +1,43 @@
+# RideLog
+
+A ride diary that fills itself in. Tap **Start** before you ride and hold **Stop** when you arrive. RideLog draws your route on a real map, times it, and pins every spot where you braked hard. For example: *18 km in 35 min, top speed 62 km/h, 3 hard-braking spots.*
+
+## Stack
+
+| Part | Choice |
+| --- | --- |
+| Frontend | Vite, React 19, TypeScript, React Router, Tailwind CSS v4 with shadcn-style components |
+| Maps | MapLibre GL with CARTO's free dark vector basemap (the same engine and tiles mapcn uses, no API key) |
+| API | Hono, served from `api/index.ts` on Vercel and `server/dev.ts` locally |
+| Auth | Better Auth, email and password |
+| Database | Postgres (Neon in production) through Drizzle ORM |
+
+Rides are saved on the phone first, so the app works offline and without an account. When you sign in, rides on the phone are imported and everything syncs to your account.
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env          # then fill in DATABASE_URL and BETTER_AUTH_SECRET
+npm run db:migrate            # creates the tables
+npm run dev                   # web on http://localhost:5173, API on :8787
+```
+
+`BETTER_AUTH_SECRET` can be any long random string, for example from `openssl rand -base64 32`.
+
+## Deploy (Vercel + Neon)
+
+1. Create a Neon project and copy its **pooled** connection string.
+2. Run `DATABASE_URL=... npm run db:migrate` once against it.
+3. Import this repo in Vercel. It picks up `vercel.json` (Vite build, `/api/*` goes to the Hono function).
+4. Set environment variables in Vercel: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (your site URL), `TRUSTED_ORIGINS` (the same URL).
+
+GPS only works on https pages, so test real rides on the deployed site or with a tunnel. The demo ride works anywhere.
+
+## Changing the map look
+
+Set `VITE_MAP_STYLE_DARK` to any MapLibre style URL (MapTiler, Stadia, your own). To use mapcn's React components instead, run `npx shadcn@latest add @mapcn/map` and swap them into `src/components/maps.tsx`. They wrap the same MapLibre engine.
+
+## How hard brakes are detected
+
+A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in one second) within 3 seconds, starting above 15 km/h. A softer loss of 2.0 m/s² also counts if the phone's motion sensor felt a jolt of 3.5 m/s² at the same time. Brakes within 6 seconds of each other count as one. The maths is in `src/lib/ride.ts`.
