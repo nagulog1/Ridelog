@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
+import { inFrame, useRecorder } from '../lib/recorder';
+import { useRides } from '../lib/store';
+import { clock, dur, km, kmh, plural, when } from '../lib/ride';
+import { LiveMap, RideMap } from '../components/maps';
+import { RouteSketch, Stat } from '../components/bits';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
+import type { ShellCtx } from './AppShell';
+import SyncNote from './SyncNote';
+
+/** The Ride screen: a full-bleed map with one card under your thumb. */
+export default function RideHome() {
+  const { live } = useRecorder();
+  const card = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const el = card.current; if (!el) return;
+    const ro = new ResizeObserver(() => setH(window.innerWidth >= 768 ? 0 : el.offsetHeight + 12)); ro.observe(el); return () => ro.disconnect();
+  }, [!!live]);
+  return (
+    <div className="ride-screen absolute inset-0">
+      {live ? <LiveMap pts={live.rec.pts} brakes={live.rec.brakes} bottom={h} /> : <IdleMap bottom={h} />}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 md:inset-x-auto md:left-6 md:bottom-6 md:w-[400px] md:p-0">
+        <div ref={card} className="pointer-events-auto rounded-3xl border bg-card p-4 shadow-float">
+          {live ? <LiveCard /> : <IdleCard />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IdleMap({ bottom }: { bottom: number }) {
+  const { list } = useRides();
+  const r = list[0];
+  if (!r) return <div className="map" />;
+  return <RideMap key={r.id + ':' + (bottom > 0)} ride={r} padding={{ top: 72, left: 32, right: 32, bottom: bottom ? bottom + 24 : 32 }} />;
+}
+
+function IdleCard() {
+  const { startReal, startDemo } = useRecorder();
+  const { list } = useRides();
+  const { notice } = useOutletContext<ShellCtx>();
+  const r = list[0];
+  const env = !('geolocation' in navigator) ? 'This browser has no GPS access, so only the demo ride works here.'
+    : !window.isSecureContext ? 'GPS needs a secure (https) page. Open RideLog from its https link.'
+    : inFrame ? 'If GPS doesn’t start in this preview, open RideLog in its own tab. The demo ride works everywhere.' : null;
+  return (
+    <div className="grid gap-3">
+      {r && <Link to={`/app/rides/${r.id}`} className="-mx-1 flex items-center gap-3 rounded-2xl p-1 hover:bg-muted">
+        <RouteSketch ride={r} className="size-12 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs text-muted-foreground">Last ride, {when(r.start)}</div>
+          <div className="num truncate text-sm font-medium">{km(r.dist)} km in {dur(r.moving)}, top {kmh(r.max)} km/h, <span className={r.brakes.length ? 'text-brake' : ''}>{plural(r.brakes.length, 'hard brake')}</span></div>
+        </div>
+        <ChevronRight className="size-4 text-muted-foreground" />
+      </Link>}
+      {(notice || env) && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{notice || env}</p>}
+      <Button size="xl" className="w-full" onClick={() => { if (Date.now() - stoppedAt > 800) startReal() }}><Play className="fill-current" />Start ride</Button>
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={startDemo}>Try a demo ride</Button>
+        <SyncNote compact />
+      </div>
+    </div>
+  );
+}
+
+function LiveCard() {
+  const { live, skip, stop } = useRecorder();
+  const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1];
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo ride at 30× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span></span>
+        <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
+      </div>
+      <div className="flex items-end justify-between gap-3">
+        <div className="num text-7xl leading-none font-semibold tracking-tighter" aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">km/h</span></div>
+        <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} km/h</div></div>
+      </div>
+      <div className="grid grid-cols-3 divide-x rounded-2xl bg-muted py-3 [&>*]:px-3">
+        <Stat n={km(rec.dist)} unit="km" label="Distance" />
+        <Stat n={kmh(rec.avg)} unit="km/h" label="Average" />
+        <Stat n={rec.brakes.length} label="Hard brakes" tone={rec.brakes.length ? 'brake' : undefined} />
+      </div>
+      {!st.demo && !st.warn && <p className="text-xs text-muted-foreground">{st.status}. Motion sensor {st.motion.toLowerCase()}.</p>}
+      {st.warn && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{st.warn}</p>}
+      {st.demo
+        ? <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="lg" onClick={skip}><FastForward />Skip to end</Button><Button size="lg" onClick={() => stop()}><Square className="fill-current" />Stop demo</Button></div>
+        : <HoldToStop onStop={() => stop()} />}
+    </div>
+  );
+}
+
+/** Set when a hold finishes, so the finger's release can't land on Start underneath. */
+let stoppedAt = 0;
+
+/** A real ride only stops on a ~1 s press-and-hold, so a bump in a pocket can't end it. Keyboard presses stop at once. */
+function HoldToStop({ onStop }: { onStop: () => void }) {
+  const [holding, setHolding] = useState(false);
+  const t = useRef<number | null>(null);
+  const cancel = () => { if (t.current) clearTimeout(t.current); t.current = null; setHolding(false) };
+  useEffect(() => cancel, []);
+  return (
+    <button
+      className={cn('relative h-14 w-full touch-none overflow-hidden rounded-2xl bg-primary font-semibold text-primary-foreground outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50', holding && 'holding')}
+      aria-label="Stop ride. Press and hold."
+      onPointerDown={e => {
+        e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setHolding(true);
+        t.current = window.setTimeout(() => { cancel(); stoppedAt = Date.now(); try { navigator.vibrate?.(60) } catch { /* no vibration */ } onStop() }, 900);
+      }}
+      onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
+      onClick={e => { if (e.detail === 0) onStop() }}
+      onContextMenu={e => e.preventDefault()}>
+      <span className="holdfill absolute inset-0 bg-brake" />
+      <span className="relative flex items-center justify-center gap-2"><Square className="size-4 fill-current" />{holding ? 'Keep holding…' : 'Hold to stop'}</span>
+    </button>
+  );
+}

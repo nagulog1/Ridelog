@@ -1,0 +1,102 @@
+/* Live recording: GPS + motion sensor while riding, or a simulated demo ride. Lives above the routes
+   so a ride keeps recording while you look at the logbook. */
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Recorder, simulate, type Ride } from './ride';
+import { rides } from './store';
+
+export type LiveState = {
+  demo: boolean; rec: Recorder; now: number; status: string; motion: string; warn: string | null; gotFix: boolean; tick: number;
+};
+type Ctx = {
+  live: LiveState | null;
+  startReal: () => void;
+  startDemo: () => void;
+  stop: () => Promise<Ride | null>;
+  skip: () => void;
+};
+const RecorderCtx = createContext<Ctx | null>(null);
+export const useRecorder = () => useContext(RecorderCtx)!;
+
+export const inFrame = (() => { try { return window.self !== window.top } catch { return true } })();
+
+export function RecorderProvider({ children, onFinished }: { children: ReactNode; onFinished: (r: Ride | null, why?: string) => void }) {
+  const [live, setLive] = useState<LiveState | null>(null);
+  const ref = useRef<{ st: LiveState; watch?: number; timer?: number; wake?: WakeLockSentinel | null; skip?: () => void; motion?: (e: DeviceMotionEvent) => void } | null>(null);
+  const bump = () => { const a = ref.current; if (a) { a.st = { ...a.st, tick: a.st.tick + 1 }; setLive(a.st) } };
+  const patch = (p: Partial<LiveState>) => { const a = ref.current; if (a) { Object.assign(a.st, p); bump() } };
+
+  const keepAwake = useCallback(async () => {
+    const a = ref.current; if (!a || a.st.demo) return;
+    try { if ('wakeLock' in navigator && document.visibilityState === 'visible') a.wake = await navigator.wakeLock.request('screen') } catch { /* not supported */ }
+  }, []);
+  useEffect(() => { const f = () => { if (document.visibilityState === 'visible') keepAwake() }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [keepAwake]);
+
+  const begin = (demo: boolean) => {
+    const st: LiveState = { demo, rec: new Recorder(Date.now()), now: Date.now(), status: demo ? 'Demo ride, playing at 30 times speed' : 'Waiting for GPS', motion: demo ? 'Simulated' : 'Off', warn: null, gotFix: false, tick: 0 };
+    ref.current = { st }; setLive(st);
+    return ref.current;
+  };
+
+  const startReal = useCallback(() => {
+    if (ref.current) return;
+    if (!('geolocation' in navigator)) { onFinished(null, 'This browser has no GPS access. Try the demo ride instead.'); return }
+    // iOS asks for motion permission only from inside a tap, so this runs before anything async.
+    const DME = (window as any).DeviceMotionEvent;
+    let ask: Promise<string> | null = null;
+    if (DME && typeof DME.requestPermission === 'function') { try { ask = DME.requestPermission() } catch { ask = Promise.resolve('denied') } }
+    const a = begin(false);
+    a.motion = (e: DeviceMotionEvent) => {
+      const acc = e.acceleration; let mag: number;
+      if (acc && acc.x != null) mag = Math.hypot(acc.x, acc.y ?? 0, acc.z ?? 0);
+      else { const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; mag = Math.abs(Math.hypot(g.x, g.y ?? 0, g.z ?? 0) - 9.81) }
+      a.st.rec.motion(Date.now(), mag); if (a.st.motion !== 'On') a.st.motion = 'On';
+    };
+    if (ask) ask.then(r => { if (r === 'granted') { window.addEventListener('devicemotion', a.motion!); patch({ motion: 'On' }) } else patch({ motion: 'Off', warn: 'Motion access is off, so hard brakes are detected from GPS speed only.' }) }).catch(() => patch({ motion: 'Off' }));
+    else if (DME) window.addEventListener('devicemotion', a.motion);
+    keepAwake();
+    a.watch = navigator.geolocation.watchPosition(pos => {
+      if (ref.current !== a) return; const c = pos.coords;
+      if (!a.st.gotFix) { a.st.gotFix = true; a.st.rec.t0 = Math.min(a.st.rec.t0, pos.timestamp) }
+      a.st.rec.fix({ lat: c.latitude, lng: c.longitude, t: pos.timestamp, speed: c.speed, acc: c.accuracy });
+      patch({ status: `Recording, GPS accurate to ${Math.round(c.accuracy)} m`, now: Date.now() });
+    }, err => {
+      const m = err.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then start again.' : err.code === 3 ? 'Still looking for a GPS signal. Open sky helps.' : 'GPS isn’t available right now.';
+      patch({ warn: m + (inFrame ? ' If you opened RideLog inside a preview, use the standalone link instead.' : '') });
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    a.timer = window.setInterval(() => patch({ now: Date.now() }), 1000);
+    setTimeout(() => { if (ref.current === a && !a.st.gotFix) patch({ warn: 'No GPS fix yet. Check that location is on and you can see the sky.' }) }, 15000);
+  }, [keepAwake, onFinished]);
+
+  const finish = useCallback(async (): Promise<Ride | null> => {
+    const a = ref.current; if (!a) return null; ref.current = null;
+    clearInterval(a.timer); if (a.watch != null) navigator.geolocation.clearWatch(a.watch);
+    if (a.motion) window.removeEventListener('devicemotion', a.motion);
+    try { a.wake?.release() } catch { /* ignore */ }
+    setLive(null);
+    const st = a.st;
+    if (st.rec.pts.length < 2) { onFinished(null, 'That ride had no GPS points, so nothing was saved.'); return null }
+    const r = st.rec.finish(st.demo ? st.now : Date.now(), { name: st.demo ? 'Demo ride' : 'Ride', demo: st.demo });
+    await rides.add(r); onFinished(r); return r;
+  }, [onFinished]);
+
+  const startDemo = useCallback(() => {
+    if (ref.current) return;
+    const t0 = Date.now(), sm = simulate((t0 % 100000) + 11, t0), a = begin(true);
+    a.st.rec = new Recorder(t0); a.st.now = t0;
+    let fi = 0, mi = 0;
+    const tick = (n: number) => {
+      if (ref.current !== a) return;
+      for (let k = 0; k < n && fi < sm.fixes.length; k++) {
+        const f = sm.fixes[fi++];
+        while (mi < sm.motion.length && sm.motion[mi].t <= f.t) { a.st.rec.motion(sm.motion[mi].t, sm.motion[mi].mag); mi++ }
+        a.st.rec.fix(f); a.st.now = f.t;
+      }
+      bump(); if (fi >= sm.fixes.length) finish();
+    };
+    a.timer = window.setInterval(() => tick(3), 100);
+    a.skip = () => tick(1e9);
+  }, [finish]);
+
+  const skip = useCallback(() => ref.current?.skip?.(), []);
+  return <RecorderCtx.Provider value={{ live, startReal, startDemo, stop: finish, skip }}>{children}</RecorderCtx.Provider>;
+}

@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+
+
+/* Tokens: three colours only. Night black, headlight white, and sodium-lamp amber for the things that need
+   your eye: Start, the live dot, and hard brakes. Everything else is white at lower strength. */
+:root {
+  --ink: #0b0b0a;
+  --light: #f3f0e8;
+  --amber: #d4ff3a;
+  --background: var(--ink);
+  --foreground: var(--light);
+  --card: color-mix(in srgb, var(--light) 4%, var(--ink));
+  --card-foreground: var(--light);
+  --muted: color-mix(in srgb, var(--light) 8%, var(--ink));
+  --muted-foreground: color-mix(in srgb, var(--light) 58%, var(--ink));
+  --secondary: color-mix(in srgb, var(--light) 10%, var(--ink));
+  --secondary-foreground: var(--light);
+  --primary: var(--amber);
+  --primary-foreground: var(--ink);
+  --border: color-mix(in srgb, var(--light) 11%, transparent);
+  --input: color-mix(in srgb, var(--light) 18%, transparent);
+  --ring: var(--amber);
+  --brake: var(--amber);
+  --rec: var(--amber);
+  --r1: #62605c;
+  --r2: #b2afa8;
+  --r3: var(--light);
+  --surface: #121211;
+  --shadow: 0 0 0 1px color-mix(in srgb, var(--light) 9%, transparent), 0 20px 50px -12px rgb(0 0 0 / .8);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brake: var(--brake);
+  --color-rec: var(--rec);
+  --color-r1: var(--r1);
+  --color-r2: var(--r2);
+  --color-r3: var(--r3);
+  --color-surface: var(--surface);
+  --shadow-float: var(--shadow);
+}
+
+@layer base {
+  * { border-color: var(--border); min-width: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+@layer utilities {
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+}
+
+/* Map chrome (MapLibre markers are plain DOM, so they're styled here). */
+.map { position: relative; width: 100%; height: 100%; background: var(--surface); }
+.maplibregl-map { font-family: var(--font-sans); }
+.maplibregl-ctrl-group { border-radius: 12px !important; box-shadow: var(--shadow) !important; overflow: hidden; }
+.maplibregl-ctrl-group button { width: 36px !important; height: 36px !important; }
+.maplibregl-popup-content { border-radius: 12px; padding: 10px 12px; font: 14px/1.4 var(--font-sans); background: var(--card); color: var(--card-foreground); box-shadow: var(--shadow); }
+.maplibregl-popup-tip { display: none; }
+.me { width: 16px; height: 16px; border-radius: 50%; background: var(--amber); border: 3px solid var(--ink); box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 28%, transparent), 0 0 24px 6px color-mix(in srgb, var(--amber) 45%, transparent); }
+.pin { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: var(--ink); font: 700 12px/1 var(--font-sans); border: 2.5px solid var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .3); cursor: pointer; }
+.flag { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 4px solid var(--light); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.flag.end { background: var(--light); box-shadow: 0 0 0 3px var(--ink), 0 1px 4px rgb(0 0 0 / .3); width: 12px; height: 12px; border-width: 0; }
+.ghostdot { width: 16px; height: 16px; border-radius: 50%; background: var(--light); border: 3px solid var(--ink); box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
+
+/* Hold-to-stop progress fill */
+.holdfill { transform: scaleX(0); transform-origin: left; }
+.holding .holdfill { transform: scaleX(1); transition: transform 900ms linear; }
+@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+.rec-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none } .holding .holdfill { transition-duration: 0ms } }
+
+/* The arc: a soft beam of headlight that sits behind hero content. */
+.arc { position: absolute; pointer-events: none; inset: auto; border-radius: 50%; border-top: 1.5px solid color-mix(in srgb, var(--light) 70%, transparent);
+  background: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--amber) 22%, transparent), transparent 70%);
+  -webkit-mask: linear-gradient(to bottom, #000 0 35%, transparent 75%); mask: linear-gradient(to bottom, #000 0 35%, transparent 75%);
+  box-shadow: 0 -2px 40px -6px color-mix(in srgb, var(--amber) 55%, transparent), inset 0 2px 30px -10px color-mix(in srgb, var(--light) 60%, transparent); }
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .5; background-image: radial-gradient(color-mix(in srgb, var(--light) 9%, transparent) 1px, transparent 1px); background-size: 22px 22px; -webkit-mask: radial-gradient(ellipse at 50% 30%, #000, transparent 70%); mask: radial-gradient(ellipse at 50% 30%, #000, transparent 70%); }
+
+/* On the Ride screen the floating header sits over the map, so the zoom buttons drop below it. */
+.ride-screen .maplibregl-ctrl-top-right { top: 60px; }
+.maplibregl-ctrl-group { background: var(--card) !important; }
+.maplibregl-ctrl-group button + button { border-top-color: var(--border) !important; }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(1.6); }
+.maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--ink) 70%, transparent) !important; color: var(--muted-foreground); }
+.maplibregl-ctrl-attrib a { color: inherit; }
