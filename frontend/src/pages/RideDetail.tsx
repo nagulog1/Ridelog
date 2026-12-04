@@ -9,6 +9,8 @@ import { Button, buttonVariants } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
+import { Splits, BestEfforts } from '../components/insights';
+import { KudosOnMyRide } from '../components/social';
 
 export default function RideDetail() {
   const { id = '' } = useParams();
@@ -56,6 +58,8 @@ export default function RideDetail() {
           <p className="num mt-2 text-muted-foreground">{headline(r)}</p>
         </div>
 
+        {!!r.kudos && <KudosOnMyRide id={r.id} count={r.kudos} />}
+
         <Card className="grid grid-cols-2 gap-y-4 p-4 sm:grid-cols-3 [&>*]:px-1">
           <Stat n={km(view.dist)} unit={du()} label="Distance" />
           <Stat n={dur(view.moving)} label="Riding time" />
@@ -69,6 +73,9 @@ export default function RideDetail() {
           <div className="mb-2 flex items-baseline justify-between gap-2"><h2 className="font-semibold">Speed</h2><span className="text-xs text-muted-foreground">Drag to follow the ride on the map</span></div>
           <SpeedChart ride={full} onScrub={p => p && setGhost([p[0], p[1]])} />
         </Card>}
+
+        {full && <BestEfforts ride={full} all={list} />}
+        {full && <Splits ride={full} />}
 
         <section>
           <h2 className="mb-2 flex items-center gap-2 font-semibold">Hard brakes <span className="num rounded-full bg-brake/10 px-2 text-sm text-brake">{view.brakes.length}</span></h2>

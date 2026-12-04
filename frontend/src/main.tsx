@@ -13,6 +13,7 @@ import Logbook from './pages/Logbook';
 import RideDetail from './pages/RideDetail';
 import Compare from './pages/Compare';
 import Profile from './pages/Profile';
+import Progress from './pages/Progress';
 
 /** Keeps the ride store in step with whoever is signed in. */
 function SessionSync() {
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="rides" element={<Logbook />} />
           <Route path="rides/:id" element={<RideDetail />} />
           <Route path="compare" element={<Compare />} />
+          <Route path="progress" element={<Progress />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

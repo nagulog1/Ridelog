@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index, integer, bigint } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index, integer, bigint, primaryKey } from 'drizzle-orm/pg-core';
 
 /* Better Auth core tables (user, session, account, verification). */
 export const user = pgTable('user', {
@@ -100,3 +100,16 @@ export const ride = pgTable('ride', {
 }, (t) => [index('ride_user_started_idx').on(t.userId, t.startedAt)]);
 
 export type Brake = { lat: number; lng: number; s: number; from: number; to: number; g: number; jolt: boolean };
+
+/* Social: who follows whom, and kudos on rides. A follower sees the rides of riders they follow. */
+export const follow = pgTable('follow', {
+  followerId: text('follower_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  followeeId: text('followee_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follow_followee_idx').on(t.followeeId)]);
+
+export const kudos = pgTable('kudos', {
+  rideId: text('ride_id').notNull().references(() => ride.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.rideId, t.userId] }), index('kudos_user_idx').on(t.userId)]);

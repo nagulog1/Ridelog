@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bike, GitCompareArrows, NotebookTabs, LogOut, UserRound } from 'lucide-react';
+import { Bike, ChartColumnBig, GitCompareArrows, NotebookTabs, LogOut, UserRound } from 'lucide-react';
 import { useUnits } from '../lib/prefs';
 import { Avatar } from '../components/Avatar';
 import { RecorderProvider, useRecorder } from '../lib/recorder';
@@ -37,6 +37,7 @@ export default function AppShell() {
 const tabs = [
   { to: '/app', label: 'Ride', Icon: Bike, end: true },
   { to: '/app/rides', label: 'Rides', Icon: NotebookTabs, end: false },
+  { to: '/app/progress', label: 'Progress', Icon: ChartColumnBig, end: true },
   { to: '/app/compare', label: 'Compare', Icon: GitCompareArrows, end: true },
 ];
 
@@ -78,7 +79,7 @@ function Account({ floating }: { floating: boolean }) {
 function TabBar() {
   const { live } = useRecorder();
   return (
-    <nav aria-label="Main" className="pb-safe z-20 grid grid-cols-3 border-t bg-card md:hidden">
+    <nav aria-label="Main" className="pb-safe z-20 grid grid-cols-4 border-t bg-card md:hidden">
       {tabs.map(t => (
         <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground', isActive && 'text-foreground')}>
           {({ isActive }) => <>
