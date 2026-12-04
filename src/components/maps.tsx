@@ -4,6 +4,10 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre 6 looks for its worker next to its own module file. Vite bundles the library into our chunk and doesn't
+// copy the worker, so without this every map 404s the worker and draws no tiles and no route. Point it at a copy Vite emits.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+maplibregl.setWorkerUrl(workerUrl);
 import { kmh, outline, su, type Ride } from '../lib/ride';
 
 const LIGHT = import.meta.env.VITE_MAP_STYLE_LIGHT || 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';

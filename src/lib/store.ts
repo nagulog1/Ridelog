@@ -49,6 +49,18 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 const wire = (r: Ride) => ({ id: r.id, name: r.name, start: Math.round(r.start), end: Math.round(r.end), dist: r.dist, moving: r.moving, elapsed: r.elapsed, max: r.max, avg: r.avg, pts: r.pts, brakes: r.brakes, demo: !!r.demo });
 
+/** Splits rides into JSON bodies of at most ~3 MB and 200 rides (the server's limit) each. */
+function batches(list: ReturnType<typeof wire>[], maxBytes = 3_000_000, maxRides = 200): string[] {
+  const out: string[] = []; let cur: string[] = [], size = 0;
+  for (const w of list) {
+    const j = JSON.stringify(w);
+    if (cur.length && (size + j.length > maxBytes || cur.length >= maxRides)) { out.push(`{"rides":[${cur.join(',')}]}`); cur = []; size = 0 }
+    cur.push(j); size += j.length + 1;
+  }
+  if (cur.length) out.push(`{"rides":[${cur.join(',')}]}`);
+  return out;
+}
+
 /** The rides this viewer should see: their account's rides when signed in, device rides otherwise. */
 export function visible(s: State) { return s.rides.filter(r => s.user ? r.owner === s.user.id : !r.owner) }
 
@@ -71,8 +83,13 @@ export const rides = {
     try {
       const guest = state.rides.filter(r => !r.owner && !r.sample && r.pts);
       if (guest.length) {
-        const res = await api<{ saved: string[] }>('/rides/import', { method: 'POST', body: JSON.stringify({ rides: guest.map(wire) }) });
-        for (const r of guest) if (res.saved.includes(r.id)) { r.owner = user.id; r.synced = true }
+        // Vercel rejects request bodies over 4.5 MB, so send the rides in batches that stay well under it.
+        const saved = new Set<string>();
+        for (const batch of batches(guest.map(wire))) {
+          const res = await api<{ saved: string[] }>('/rides/import', { method: 'POST', body: batch });
+          res.saved.forEach(id => saved.add(id));
+        }
+        for (const r of guest) if (saved.has(r.id)) { r.owner = user.id; r.synced = true }
       }
       await rides.pull();
     } catch (e: any) { set({ error: e.message }) }
@@ -102,7 +119,10 @@ export const rides = {
   async rename(id: string, name: string) {
     const r = state.rides.find(x => x.id === id); if (!r) return;
     r.name = name; writeLocal();
-    if (state.user && r.owner) try { await api(`/rides/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }) } catch (e: any) { set({ error: e.message }) }
+    if (!state.user || !r.owner) return;
+    // A ride that hasn't reached the server yet would 404 on PATCH: upload it whole, new name included.
+    try { if (r.synced) await api(`/rides/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }); else { await push(r); writeLocal() } }
+    catch (e: any) { set({ error: r.synced ? e.message : 'Renamed on this phone. It will upload when you’re back online.' }) }
   },
 
   async remove(id: string) {
@@ -119,6 +139,8 @@ export const rides = {
     r.pts = ride.pts; writeLocal();
     return r;
   },
+  /** After an account is deleted, drop its rides from this device's cache too. */
+  forget(userId: string) { state.rides = state.rides.filter(r => r.owner !== userId); writeLocal() },
   clearError() { set({ error: null }) },
 };
 

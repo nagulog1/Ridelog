@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
 import { inFrame, useRecorder } from '../lib/recorder';
 import { useRides } from '../lib/store';
@@ -45,6 +45,9 @@ function IdleCard() {
   const { startReal, startDemo } = useRecorder();
   const { list } = useRides();
   const { notice } = useOutletContext<ShellCtx>();
+  const [params, setParams] = useSearchParams();
+  // The landing page's "Start a demo ride" links here with ?demo=1, so the demo actually starts.
+  useEffect(() => { if (params.get('demo') === '1') { setParams({}, { replace: true }); startDemo() } }, [params, setParams, startDemo]);
   const r = list[0];
   const env = !('geolocation' in navigator) ? 'This browser has no GPS access, so only the demo ride works here.'
     : !window.isSecureContext ? 'GPS needs a secure (https) page. Open RideLog from its https link.'
