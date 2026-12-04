@@ -1,4 +1,5 @@
 /* Ride maths: GPS fixes in, distance / speed / hard-brake events out. No DOM, no React. */
+import demoRoutes from './demo-routes.json';
 
 export type Point = [lat: number, lng: number, s: number, kmh: number];
 export type Brake = { lat: number; lng: number; s: number; from: number; to: number; g: number; jolt: boolean };
@@ -78,37 +79,51 @@ export function newId(t = Date.now()) {
 }
 
 /* ---------- demo ride simulator ---------- */
+/* Demo and sample rides follow real Munich streets, baked from OpenStreetMap by scripts/bake-demo-routes.mjs.
+   The rider slows for corners, waits at some lights and brakes hard at a few junctions. */
+type DemoRoute = { name: string; line: [number, number][]; turns: number[] };
 export type Sim = { fixes: Fix[]; motion: { t: number; mag: number }[]; end: number };
-export function simulate(seed: number, t0: number, o: { lat?: number; lng?: number; km?: number; hards?: number } = {}): Sim {
-  let s = seed; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const lat0 = o.lat || 48.1372, lng0 = o.lng || 11.5755, target = o.km || 18000;
-  const fixes: Fix[] = [], motion: Sim['motion'] = [];
-  let x = 0, y = 0, hd = rnd() * Math.PI * 2, v = 0, t = 0, dist = 0, hards = 0;
-  const push = () => { const jx = (rnd() - .5) * 3, jy = (rnd() - .5) * 3; fixes.push({ lat: lat0 + (y + jy) / 111320, lng: lng0 + (x + jx) / (111320 * Math.cos(rad(lat0))), t: t0 + t * 1000, speed: Math.max(0, v + (rnd() - .5) * .3), acc: 5 }) };
-  const step = (a: number, turn: number) => {
-    v = Math.max(0, v + a); const d = v; x += Math.cos(hd) * d; y += Math.sin(hd) * d; hd += turn; dist += d; t += 1;
-    motion.push({ t: t0 + t * 1000, mag: a < -4 ? -a + rnd() : 0.4 + rnd() * 1.3 }); push();
+export function simulate(seed: number, t0: number, o: { hards?: number } = {}): Sim {
+  let s = Math.abs(Math.floor(seed)) % 2147483646 + 1; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const routes = demoRoutes.routes as DemoRoute[];
+  const pick = Math.imul(Math.abs(Math.floor(seed)) | 0, 2654435761) >>> 0 >>> 3 & 0xffff, n = pick % (routes.length * 2), route = routes[n % routes.length], reverse = n >= routes.length;
+  // the loop as [lng, lat], ridden either way round, with distance along it in metres
+  const line = reverse ? [...route.line].reverse() : route.line;
+  const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hav({ lat: line[i - 1][1], lng: line[i - 1][0] }, { lat: line[i][1], lng: line[i][0] }));
+  const total = cum[cum.length - 1];
+  const turns = (reverse ? route.turns.map(d => total - d).reverse() : route.turns).filter(d => d > 150 && d < total - 150);
+  const at = (d: number) => {
+    let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+    const f = Math.min(1, Math.max(0, (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1)));
+    return { lng: line[i - 1][0] + (line[i][0] - line[i - 1][0]) * f, lat: line[i - 1][1] + (line[i][1] - line[i - 1][1]) * f };
   };
+  // what happens at each corner: a hard brake, a red light, or just slowing to take the turn
+  const maxHards = o.hards ?? 3; let hards = 0;
+  const events = turns.map(d => {
+    const r = rnd();
+    if (r < .14 && hards < maxHards && d > total * .1) { hards++; return { d, kind: 'hard' as const, vEnd: (6 + rnd() * 8) / 3.6, dec: 5.2 + rnd() * 1.3 } }
+    if (r < .36) return { d, kind: 'stop' as const, vEnd: 0, dec: 1.7 };
+    return { d, kind: 'turn' as const, vEnd: (14 + rnd() * 9) / 3.6, dec: 1.7 };
+  });
+  events.push({ d: total, kind: 'stop', vEnd: 0, dec: 1.7 });
+
+  const fixes: Fix[] = [], motion: Sim['motion'] = [];
+  const lat0 = line[0][1], k = 111320 * Math.cos(rad(lat0));
+  let d = 0, v = 0, t = 0, ev = 0, cruise = (26 + rnd() * 26) / 3.6;
+  const push = () => { const p = at(d); fixes.push({ lat: p.lat + (rnd() - .5) * 3 / 111320, lng: p.lng + (rnd() - .5) * 3 / k, t: t0 + t * 1000, speed: Math.max(0, v + (rnd() - .5) * .3), acc: 5 }) };
+  const step = (a: number) => { v = Math.max(0, v + a); d = Math.min(total, d + v); t += 1; motion.push({ t: t0 + t * 1000, mag: a < -4 ? -a + rnd() : 0.4 + rnd() * 1.3 }); push() };
   push();
-  while (dist < target) {
-    const cruise = (28 + rnd() * 34) / 3.6, len = 500 + rnd() * 1500, end = rnd();
-    const kind = (end < .22 && hards < (o.hards ?? 3)) ? 'hard' : end < .5 ? 'stop' : 'none';
-    const vEnd = kind === 'hard' ? (14 + rnd() * 10) / 3.6 : kind === 'stop' ? 0 : cruise;
-    const dec = kind === 'hard' ? 5.2 + rnd() * 1.3 : 1.7;
-    let segD = 0; const bend = (rnd() - .5) * .012;
-    while (segD < len && dist < target) {
-      const brakeDist = (v * v - vEnd * vEnd) / (2 * dec);
-      const a = (kind !== 'none' && len - segD <= brakeDist + v) ? -Math.min(dec, v - vEnd) : Math.min(1.8, cruise - v) + (rnd() - .5) * .4;
-      const before = dist; step(a, bend); segD += dist - before;
-      if (v <= vEnd + .1 && kind !== 'none' && len - segD <= brakeDist + v) break;
+  while (ev < events.length && t < 4 * 3600) {
+    const e = events[ev], gap = e.d - d, brakeDist = (v * v - e.vEnd * e.vEnd) / (2 * e.dec);
+    if (gap <= Math.max(v, 4) && v <= e.vEnd + .3) {
+      // reached the corner at the right speed
+      if (e.kind === 'stop') { const w = ev === events.length - 1 ? 0 : 8 + Math.floor(rnd() * 25); for (let i = 0; i < w; i++) step(0) }
+      ev++; cruise = (26 + rnd() * 26) / 3.6; continue;
     }
-    if (kind !== 'none') while (v > vEnd + .3) step(-Math.min(dec, v - vEnd), 0);
-    if (kind === 'hard') hards++;
-    if (kind === 'stop') { const w = 8 + Math.floor(rnd() * 25); for (let i = 0; i < w; i++) step(0, 0) }
-    if (rnd() < .55) hd += (rnd() < .5 ? 1 : -1) * Math.PI / 2 * (0.85 + rnd() * .3);
-    if (dist > target * .5) { const back = Math.atan2(-y, -x); let df = back - hd; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; hd += df * .45 }
+    if (gap <= brakeDist + v) step(-Math.min(e.dec, v - e.vEnd));
+    else step(Math.min(1.8, cruise - v) + (rnd() - .5) * .4);
+    if (gap < -5) ev++; // overshot (only on very short gaps): carry on
   }
-  for (let i = 0; i < 6 && v > 0; i++) step(-Math.min(2, v), 0);
   return { fixes, motion, end: t0 + t * 1000 };
 }
 

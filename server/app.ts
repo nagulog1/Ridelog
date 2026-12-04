@@ -16,6 +16,9 @@ app.get('/health', (c) => c.json({ ok: true }));
 app.use('*', async (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : csrf()(c, next)));
 
 // Sign up, sign in, sign out and session endpoints come from Better Auth.
+// Better Auth's own update-user endpoint would let a client set name and image without PATCH /api/me's checks
+// (any length of name, any image URL). The app never calls it, so close it.
+app.post('/auth/update-user', (c) => c.json({ error: 'Edit your profile from the Profile page.' }, 404));
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
 
 const point = z.tuple([z.number(), z.number(), z.number(), z.number()]);

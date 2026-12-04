@@ -41,3 +41,7 @@ Set `VITE_MAP_STYLE_DARK` to any MapLibre style URL (MapTiler, Stadia, your own)
 ## How hard brakes are detected
 
 A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in one second) within 3 seconds, starting above 15 km/h. A softer loss of 2.0 m/s² also counts if the phone's motion sensor felt a jolt of 3.5 m/s² at the same time. Brakes within 6 seconds of each other count as one. The maths is in `src/lib/ride.ts`.
+
+## Demo rides
+
+The demo ride and the two sample rides follow real streets in Munich. Their routes are baked into `src/lib/demo-routes.json` from OpenStreetMap data (© OpenStreetMap contributors, ODbL), routed with the free OSRM bike router at routing.openstreetmap.de. To change the loops, edit the waypoints in `scripts/bake-demo-routes.mjs` and run `npm run bake:routes`.

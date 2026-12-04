@@ -21,7 +21,7 @@ function Arc({ className }: { className?: string }) {
 
 export default function Landing() {
   const { data } = useSession();
-  const primary = data ? { to: '/app', label: 'Open RideLog' } : { to: '/app', label: 'Start a demo ride' };
+  const primary = data ? { to: '/app', label: 'Open RideLog' } : { to: '/app?demo=1', label: 'Start a demo ride' };
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-transparent bg-background">

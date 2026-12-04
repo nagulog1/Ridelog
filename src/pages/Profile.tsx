@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Bike, Camera, Car, Check, Ellipsis, Flame, KeyRound, LoaderCircle, LogOut, MapPin, Motorbike, Scooter, Trash2, Zap } from 'lucide-react';
 import { authClient, signOut, useSession, type SessionUser } from '../lib/auth';
 import { applyUnits, useUnits } from '../lib/prefs';
-import { useRides } from '../lib/store';
+import { rides, useRides } from '../lib/store';
 import { riderStats } from '../lib/stats';
 import { distNum, du, dur, km, kmh, per10, su, type Units } from '../lib/ride';
 import { Avatar } from '../components/Avatar';
@@ -276,8 +276,10 @@ function Preferences({ u, refresh }: { u: SessionUser; refresh: () => void }) {
     try { await api('/me', { method: 'PATCH', body: JSON.stringify({ units: next }) }); refresh() } catch (e: any) { setMsg(e.message) }
   }
   async function saveGoal() {
-    const n = Math.max(0, Math.min(5000, Math.round(Number(goal) || 0)));
-    const goalKm = Math.round(units === 'mi' ? n * 1.609344 : n);
+    // The server caps the goal at 5000 km, so clamp after converting from miles.
+    const n = Math.max(0, Math.round(Number(goal) || 0));
+    const goalKm = Math.min(5000, Math.round(units === 'mi' ? n * 1.609344 : n));
+    setGoal(goalKm ? String(Math.round(distNum(goalKm * 1000))) : '');
     if (goalKm === (u.weeklyGoalKm ?? 0)) return;
     try { await api('/me', { method: 'PATCH', body: JSON.stringify({ weeklyGoalKm: goalKm }) }); setMsg(goalKm ? 'Weekly goal saved.' : 'Weekly goal cleared.'); refresh() }
     catch (e: any) { setMsg(e.message) }
@@ -334,6 +336,7 @@ function AccountSection({ u }: { u: SessionUser }) {
     const r = await authClient.deleteUser({ password: cur });
     setBusy(false);
     if (r.error) return setErr(r.error.message || 'The password is wrong.');
+    rides.forget(u.id);
     await signOut().catch(() => {});
     nav('/');
   }
