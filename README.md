@@ -8,11 +8,40 @@ A ride diary that fills itself in. Tap **Start** before you ride and hold **Stop
 | --- | --- |
 | Frontend | Vite, React 19, TypeScript, React Router, Tailwind CSS v4 with shadcn-style components |
 | Maps | MapLibre GL with CARTO's free dark vector basemap (the same engine and tiles mapcn uses, no API key) |
-| API | Hono, served from `api/index.ts` on Vercel and `server/dev.ts` locally |
+| API | Hono, code in `backend/`, served from `api/index.ts` on Vercel and `backend/dev.ts` locally |
 | Auth | Better Auth, email and password |
 | Database | Postgres (Neon in production) through Drizzle ORM |
 
 Rides are saved on the phone first, so the app works offline and without an account. When you sign in, rides on the phone are imported and everything syncs to your account.
+
+## Project layout
+
+```
+frontend/              the React app (Vite)
+  index.html
+  public/              static files: icons, avatars, manifest, service worker
+  src/
+    main.tsx           routes
+    pages/             one file per screen
+    components/        shared UI (ui/ holds the base buttons, cards, inputs)
+    lib/               ride maths, recorder, local store, settings, auth client
+  vite.config.ts
+backend/               the Hono API
+  app.ts               all /api routes
+  auth.ts              Better Auth setup
+  limit.ts             rate limiting
+  dev.ts               local API server on :8787
+  db/
+    schema.ts          Drizzle tables
+    client.ts, migrate.ts
+    migrations/        SQL migrations (drizzle-kit output)
+  drizzle.config.ts
+api/index.ts           Vercel function entry; hands every /api/* request to backend/app.ts
+scripts/               one-off tools (bake-demo-routes.mjs)
+vercel.json, package.json, tsconfig.json, .env.example
+```
+
+`api/` has to stay at the top level, because that is where Vercel looks for functions. Everything installs and runs from the repo root: there is one `package.json`, and the build writes the site to `dist/`.
 
 ## Run it locally
 
@@ -36,12 +65,12 @@ GPS only works on https pages, so test real rides on the deployed site or with a
 
 ## Changing the map look
 
-Set `VITE_MAP_STYLE_DARK` to any MapLibre style URL (MapTiler, Stadia, your own). To use mapcn's React components instead, run `npx shadcn@latest add @mapcn/map` and swap them into `src/components/maps.tsx`. They wrap the same MapLibre engine.
+Set `VITE_MAP_STYLE_DARK` to any MapLibre style URL (MapTiler, Stadia, your own). To use mapcn's React components instead, run `npx shadcn@latest add @mapcn/map` and swap them into `frontend/src/components/maps.tsx`. They wrap the same MapLibre engine.
 
 ## How hard brakes are detected
 
-A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in one second) within 3 seconds, starting above 15 km/h. A softer loss of 2.0 m/s² also counts if the phone's motion sensor felt a jolt of 3.5 m/s² at the same time. Brakes within 6 seconds of each other count as one. The maths is in `src/lib/ride.ts`.
+A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in one second) within 3 seconds, starting above 15 km/h. A softer loss of 2.0 m/s² also counts if the phone's motion sensor felt a jolt of 3.5 m/s² at the same time. Brakes within 6 seconds of each other count as one. The maths is in `frontend/src/lib/ride.ts`.
 
 ## Demo rides
 
-The demo ride and the two sample rides follow real streets in Munich. Their routes are baked into `src/lib/demo-routes.json` from OpenStreetMap data (© OpenStreetMap contributors, ODbL), routed with the free OSRM bike router at routing.openstreetmap.de. To change the loops, edit the waypoints in `scripts/bake-demo-routes.mjs` and run `npm run bake:routes`.
+The demo ride and the two sample rides follow real streets in Munich. Their routes are baked into `frontend/src/lib/demo-routes.json` from OpenStreetMap data (© OpenStreetMap contributors, ODbL), routed with the free OSRM bike router at routing.openstreetmap.de. To change the loops, edit the waypoints in `scripts/bake-demo-routes.mjs` and run `npm run bake:routes`.

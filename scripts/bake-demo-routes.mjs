@@ -1,6 +1,6 @@
 // Bakes the demo and sample rides' routes along real Munich streets, so they follow roads on the map.
 // Uses the free OSRM bike router run by FOSSGIS (routing.openstreetmap.de, OpenStreetMap data, ODbL).
-// Run: node scripts/bake-demo-routes.mjs   (writes src/lib/demo-routes.json)
+// Run: node scripts/bake-demo-routes.mjs   (writes frontend/src/lib/demo-routes.json)
 import { writeFileSync } from 'node:fs';
 
 // Each loop starts and ends at the same place. Waypoints are [lng, lat].
@@ -35,4 +35,4 @@ for (const l of loops) {
   console.log(`${l.name}: ${(r.distance / 1000).toFixed(1)} km, ${line.length} points, ${turns.length} turns`);
   await new Promise(r => setTimeout(r, 1200)); // be gentle with the free server
 }
-writeFileSync(new URL('../src/lib/demo-routes.json', import.meta.url), JSON.stringify({ source: 'OpenStreetMap contributors (ODbL), routed with OSRM at routing.openstreetmap.de', routes: out }));
+writeFileSync(new URL('../frontend/src/lib/demo-routes.json', import.meta.url), JSON.stringify({ source: 'OpenStreetMap contributors (ODbL), routed with OSRM at routing.openstreetmap.de', routes: out }));
