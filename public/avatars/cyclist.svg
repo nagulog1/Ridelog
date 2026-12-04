@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256">
+<style>
+.spin{transform-box:fill-box;transform-origin:center;animation:spin .8s linear infinite}
+.road{animation:road .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes road{to{transform:translateX(-24px)}}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="128" height="128" fill="#d4ff3a"/>
+<g class="road" fill="#0b0b0a"><rect x="0" y="106" width="12" height="3" rx="1.5"/><rect x="24" y="106" width="12" height="3" rx="1.5"/><rect x="48" y="106" width="12" height="3" rx="1.5"/><rect x="72" y="106" width="12" height="3" rx="1.5"/><rect x="96" y="106" width="12" height="3" rx="1.5"/><rect x="120" y="106" width="12" height="3" rx="1.5"/><rect x="144" y="106" width="12" height="3" rx="1.5"/></g><circle cx="38" cy="84" r="17" fill="none" stroke="#0b0b0a" stroke-width="4"/><g class="spin" stroke="#0b0b0a" stroke-width="1.6" opacity=".75"><line x1="38" y1="69" x2="38" y2="99" transform="rotate(0 38 84)"/><line x1="38" y1="69" x2="38" y2="99" transform="rotate(45 38 84)"/><line x1="38" y1="69" x2="38" y2="99" transform="rotate(90 38 84)"/><line x1="38" y1="69" x2="38" y2="99" transform="rotate(135 38 84)"/><circle cx="38" cy="84" r="15" fill="none" stroke="none"/></g><circle cx="38" cy="84" r="2.6" fill="#0b0b0a"/><circle cx="92" cy="84" r="17" fill="none" stroke="#0b0b0a" stroke-width="4"/><g class="spin" stroke="#0b0b0a" stroke-width="1.6" opacity=".75"><line x1="92" y1="69" x2="92" y2="99" transform="rotate(0 92 84)"/><line x1="92" y1="69" x2="92" y2="99" transform="rotate(45 92 84)"/><line x1="92" y1="69" x2="92" y2="99" transform="rotate(90 92 84)"/><line x1="92" y1="69" x2="92" y2="99" transform="rotate(135 92 84)"/><circle cx="92" cy="84" r="15" fill="none" stroke="none"/></g><circle cx="92" cy="84" r="2.6" fill="#0b0b0a"/>
+<g fill="none" stroke="#0b0b0a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M38 84 L56 62 L64 84 Z M56 62 L84 60 L92 84 M84 60 L82 52 L90 50 M64 84 L84 60"/>
+<path d="M58 58 L76 42 L86 52"/><path d="M58 58 L70 70 L64 84"/></g>
+<rect x="52" y="56" width="12" height="4" rx="2" fill="#0b0b0a"/>
+<circle cx="80" cy="33" r="7" fill="#0b0b0a"/><path d="M71 32 a9 8 0 0 1 18 -1 z" fill="#f3f0e8" stroke="#0b0b0a" stroke-width="2.5"/>
+</svg>

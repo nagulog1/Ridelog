@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256">
+<style>
+.spin{transform-box:fill-box;transform-origin:center;animation:spin .8s linear infinite}
+.road{animation:road .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes road{to{transform:translateX(-24px)}}
+.shine{animation:shine 2.6s ease-in-out infinite}@keyframes shine{0%{transform:translateX(-50px)}60%,100%{transform:translateX(60px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="128" height="128" fill="#d4ff3a"/>
+
+<defs><clipPath id="v"><path d="M40 60 Q42 48 64 48 L98 50 Q106 52 104 64 L100 76 L50 76 Q40 74 40 60 Z"/></clipPath></defs>
+<path d="M22 70 Q20 26 66 22 Q108 22 110 66 L110 92 Q110 104 96 104 L40 104 Q22 104 22 88 Z" fill="#0b0b0a"/>
+<path d="M40 60 Q42 48 64 48 L98 50 Q106 52 104 64 L100 76 L50 76 Q40 74 40 60 Z" fill="#f3f0e8"/>
+<g clip-path="url(#v)"><rect class="shine" x="50" y="40" width="10" height="50" fill="#d4ff3a" transform="skewX(-20)"/></g>
+<path d="M30 46 Q50 28 80 30" fill="none" stroke="#62605c" stroke-width="4" stroke-linecap="round"/>
+<rect x="56" y="88" width="34" height="5" rx="2.5" fill="#62605c"/>
+</svg>

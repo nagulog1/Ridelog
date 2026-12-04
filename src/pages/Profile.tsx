@@ -21,6 +21,10 @@ const VEHICLES = [
   { id: 'car', label: 'Car', Icon: Car },
   { id: 'other', label: 'Other', Icon: Ellipsis },
 ] as const;
+const PRESETS = [
+  ['cyclist', 'Cyclist'], ['motorbike', 'Motorbike'], ['scooter', 'Scooter'], ['ebike', 'E-bike'],
+  ['car', 'Car'], ['helmet', 'Helmet'], ['pin', 'Map pin'], ['compass', 'Compass'],
+] as const;
 const vehicleOf = (id?: string | null) => VEHICLES.find(v => v.id === id);
 
 async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
@@ -79,6 +83,10 @@ function RiderCard({ u, refresh }: { u: SessionUser; refresh: () => void }) {
     catch (e: any) { setErr(e?.message?.includes('decode') || e instanceof DOMException ? 'That file isn’t a photo this browser can read.' : e.message) }
     finally { setBusy(false); if (file.current) file.current.value = '' }
   }
+  async function preset(k: string) {
+    setErr(null); setBusy(true);
+    try { await api('/me', { method: 'PATCH', body: JSON.stringify({ preset: k }) }); refresh() } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
+  }
   async function remove() {
     setErr(null); setBusy(true);
     try { await api('/me/avatar', { method: 'DELETE' }); refresh() } catch (e: any) { setErr(e.message) } finally { setBusy(false) }
@@ -107,6 +115,18 @@ function RiderCard({ u, refresh }: { u: SessionUser; refresh: () => void }) {
       <div className="relative mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
         <Button variant="outline" size="sm" onClick={() => file.current?.click()} disabled={busy}><Camera />{u.image ? 'Change photo' : 'Add photo'}</Button>
         {u.image && <Button variant="ghost" size="sm" onClick={remove} disabled={busy}><Trash2 />Remove photo</Button>}
+      </div>
+      <div className="relative mt-5">
+        <div className="mb-2 text-sm text-muted-foreground">Or pick a rider avatar</div>
+        <div className="-mx-1 flex snap-x gap-3 overflow-x-auto p-1.5 sm:grid sm:grid-cols-8 sm:overflow-visible">
+          {PRESETS.map(([k, label]) => {
+            const on = u.image === `/avatars/${k}.svg`;
+            return <button key={k} type="button" onClick={() => preset(k)} disabled={busy || on} aria-pressed={on} aria-label={`Use the ${label} avatar`} title={label}
+              className={cn('relative size-14 shrink-0 snap-start rounded-full outline-none transition-transform focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 disabled:cursor-default sm:size-auto sm:aspect-square', on ? 'ring-[3px] ring-primary ring-offset-2 ring-offset-card' : 'hover:scale-105')}>
+              <img src={`/avatars/${k}.svg`} alt="" className="size-full rounded-full" />
+            </button>;
+          })}
+        </div>
       </div>
       {err && <p role="alert" className="relative mt-3 rounded-xl bg-brake/10 p-3 text-sm text-brake">{err}</p>}
     </Card>

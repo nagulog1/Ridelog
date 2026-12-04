@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256">
+<style>
+.spin{transform-box:fill-box;transform-origin:center;animation:spin .8s linear infinite}
+.road{animation:road .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes road{to{transform:translateX(-24px)}}
+.route{stroke-dasharray:6 8;animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-28}}.pinb{animation:bob 1.2s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px)}}.shadow{transform-box:fill-box;transform-origin:center;animation:sh 1.2s ease-in-out infinite}@keyframes sh{50%{transform:scaleX(.6);opacity:.4}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="128" height="128" fill="#1f1f1c"/>
+
+<path class="route" d="M26 100 C44 96 34 80 54 78 S88 92 104 70" fill="none" stroke="#b2afa8" stroke-width="4" stroke-linecap="round"/>
+<circle cx="26" cy="100" r="5" fill="#1f1f1c" stroke="#f3f0e8" stroke-width="3"/>
+<ellipse class="shadow" cx="96" cy="76" rx="10" ry="3" fill="#62605c"/>
+<g class="pinb"><path d="M96 72 C84 56 78 48 78 38 a18 18 0 0 1 36 0 C114 48 108 56 96 72 Z" fill="#d4ff3a"/><circle cx="96" cy="38" r="7" fill="#0b0b0a"/></g>
+</svg>

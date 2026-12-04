@@ -138,6 +138,7 @@ const usernameRule = z.string().trim().toLowerCase()
   .regex(/^[a-z0-9_.]{3,20}$/, 'Use 3 to 20 letters, numbers, dots or underscores.')
   .refine((u) => !u.startsWith('.') && !u.endsWith('.') && !u.includes('..'), 'Dots can’t start, end or repeat in a username.')
   .refine((u) => !RESERVED.has(u), 'That username is reserved.');
+export const PRESETS = ['cyclist', 'motorbike', 'scooter', 'ebike', 'car', 'helmet', 'pin', 'compass'] as const;
 export const VEHICLES = ['bicycle', 'ebike', 'scooter', 'motorbike', 'car', 'other'] as const;
 const profileIn = z.object({
   name: z.string().trim().min(1, 'Add your name.').max(50),
@@ -147,6 +148,7 @@ const profileIn = z.object({
   city: z.string().trim().max(60),
   units: z.enum(['km', 'mi']),
   weeklyGoalKm: z.number().int().min(0).max(5000),
+  preset: z.enum(PRESETS),
 }).partial();
 
 const { user, avatar } = schema;
@@ -172,6 +174,8 @@ app.patch('/me', async (c) => {
   if (v.city !== undefined) patch.city = v.city || null;
   if (v.units !== undefined) patch.units = v.units;
   if (v.weeklyGoalKm !== undefined) patch.weeklyGoalKm = v.weeklyGoalKm;
+  // A preset avatar is a static file in /public/avatars; it replaces any uploaded photo.
+  if (v.preset) { patch.image = `/avatars/${v.preset}.svg`; await db.delete(avatar).where(eq(avatar.userId, id)) }
   if (patch.username) {
     const [hit] = await db.select({ id: user.id }).from(user).where(and(eq(user.username, patch.username), ne(user.id, id))).limit(1);
     if (hit) return c.json({ error: 'That username is taken.' }, 409);

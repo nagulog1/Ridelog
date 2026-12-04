@@ -9,7 +9,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|assets/|sw.js|manifest.webmanifest|icon.svg).*)",
+      "source": "/((?!api/|assets/|avatars/|sw.js|manifest.webmanifest|icon.svg).*)",
       "destination": "/index.html"
     }
   ],
