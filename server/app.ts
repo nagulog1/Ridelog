@@ -10,6 +10,9 @@ const app = new Hono<{ Variables: Vars }>().basePath('/api');
 app.get('/health', (c) => c.json({ ok: true }));
 
 // Sign up, sign in, sign out and session endpoints come from Better Auth.
+// Better Auth's own update-user endpoint would let a client set name and image without PATCH /api/me's checks
+// (any length of name, any image URL). The app never calls it, so close it.
+app.post('/auth/update-user', (c) => c.json({ error: 'Edit your profile from the Profile page.' }, 404));
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
 
 const point = z.tuple([z.number(), z.number(), z.number(), z.number()]);
@@ -90,7 +93,8 @@ async function upsert(rows: RideIn[], userId: string) {
   const ok = rows.filter((r) => !foreign.has(r.id));
   for (const r of ok) {
     const v = toRow(r, userId);
-    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: { ...v, userId: undefined } as any });
+    // The where clause stops a race where another rider claims the id between the check above and this write.
+    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: { ...v, userId: undefined } as any, where: eq(ride.userId, userId) });
   }
   return { saved: ok.map((r) => r.id), rejected: [...foreign] };
 }

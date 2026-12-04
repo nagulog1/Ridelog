@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { simRide, km, kmh, clock, type Ride } from '../lib/ride';
+import { simRide, km, kmh, clock, du, su, type Ride } from '../lib/ride';
+import { useUnits } from '../lib/prefs';
 import { Logo } from './Logo';
 
 /** The landing page's product shot, live: a ride draws itself across a night map, speed ticks, brake pins drop. */
 export function HeroReplay() {
+  useUnits(); // km()/kmh() follow the rider's unit choice, so the labels must too
   const ride = useMemo<Ride>(() => simRide(424242, Date.UTC(2026, 5, 6, 7, 30)), []);
   const pts = ride.pts!;
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,10 +60,10 @@ export function HeroReplay() {
         </svg>
         <div className="border-t bg-card p-4 md:absolute md:top-5 md:left-5 md:w-[300px] md:rounded-2xl md:border">
           <div className="flex items-center justify-between text-xs text-muted-foreground"><span>Speed</span><span className="num">{clock(p[2])}</span></div>
-          <div className="num mt-1 text-6xl leading-none font-semibold tracking-tighter">{kmh(p[3])}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">km/h</span></div>
+          <div className="num mt-1 text-6xl leading-none font-semibold tracking-tighter">{kmh(p[3])}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">{su()}</span></div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
-            <div><div className="text-xs text-muted-foreground">Distance</div><div className="num font-semibold">{km(distSoFar)} km</div></div>
-            <div><div className="text-xs text-muted-foreground">Top</div><div className="num font-semibold">{kmh(top[i])} km/h</div></div>
+            <div><div className="text-xs text-muted-foreground">Distance</div><div className="num font-semibold">{km(distSoFar)} {du()}</div></div>
+            <div><div className="text-xs text-muted-foreground">Top</div><div className="num font-semibold">{kmh(top[i])} {su()}</div></div>
             <div><div className="text-xs text-muted-foreground">Brakes</div><div className="num font-semibold text-primary">{seen.length}</div></div>
           </div>
           <div className="mt-4 hidden h-11 place-items-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground md:grid">Hold to stop</div>
