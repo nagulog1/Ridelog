@@ -1,10 +1,10 @@
-/** Wordmark: a route line that ends in a brake pin, then the name. */
+/** Wordmark: a compass ring with a hi-vis heading arrow, then the name. */
 export const Logo = ({ className = '' }: { className?: string }) => (
   <span className={'flex items-center gap-2 text-[17px] font-semibold tracking-tight ' + className}>
-    <svg viewBox="0 0 28 28" className="size-6" aria-hidden="true">
-      <rect width="28" height="28" rx="8" fill="var(--primary)" />
-      <path d="M7 20c3-.5 3.5-5 7-6s4-5.5 7-6.5" fill="none" stroke="var(--primary-foreground)" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="21" cy="7.5" r="2.6" fill="var(--brake)" stroke="var(--primary)" strokeWidth="1" />
+    <svg viewBox="56 56 400 400" className="size-6" aria-hidden="true">
+      <circle cx="256" cy="256" r="150" fill="none" stroke="currentColor" strokeWidth="32" />
+      <line x1="256" y1="70" x2="256" y2="104" stroke="currentColor" strokeWidth="26" strokeLinecap="round" />
+      <path d="M333.9 178.1 L160.8 242.6 L242.2 269.8 L269.4 351.2Z" fill="var(--primary)" strokeLinejoin="round" />
     </svg>
     RideLog
   </span>
