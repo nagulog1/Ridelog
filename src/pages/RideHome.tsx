@@ -3,13 +3,15 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
 import { inFrame, useRecorder } from '../lib/recorder';
 import { useRides } from '../lib/store';
-import { clock, dur, km, kmh, plural, when } from '../lib/ride';
+import { clock, du, dur, km, kmh, plural, su, when } from '../lib/ride';
 import { LiveMap, RideMap } from '../components/maps';
 import { RouteSketch, Stat } from '../components/bits';
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
 import type { ShellCtx } from './AppShell';
 import SyncNote from './SyncNote';
+import { useSession } from '../lib/auth';
+import { weekStart } from '../lib/stats';
 
 /** The Ride screen: a full-bleed map with one card under your thumb. */
 export default function RideHome() {
@@ -53,10 +55,11 @@ function IdleCard() {
         <RouteSketch ride={r} className="size-12 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs text-muted-foreground">Last ride, {when(r.start)}</div>
-          <div className="num truncate text-sm font-medium">{km(r.dist)} km in {dur(r.moving)}, top {kmh(r.max)} km/h, <span className={r.brakes.length ? 'text-brake' : ''}>{plural(r.brakes.length, 'hard brake')}</span></div>
+          <div className="num truncate text-sm font-medium">{km(r.dist)} {du()} in {dur(r.moving)}, top {kmh(r.max)} {su()}, <span className={r.brakes.length ? 'text-brake' : ''}>{plural(r.brakes.length, 'hard brake')}</span></div>
         </div>
         <ChevronRight className="size-4 text-muted-foreground" />
       </Link>}
+      <WeekGoal />
       {(notice || env) && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{notice || env}</p>}
       <Button size="xl" className="w-full" onClick={() => { if (Date.now() - stoppedAt > 800) startReal() }}><Play className="fill-current" />Start ride</Button>
       <div className="flex items-center justify-between gap-2">
@@ -64,6 +67,23 @@ function IdleCard() {
         <SyncNote compact />
       </div>
     </div>
+  );
+}
+
+/** This week's distance against the rider's goal, set on the Profile page. */
+function WeekGoal() {
+  const { data } = useSession();
+  const { list } = useRides();
+  const goalKm = data?.user.weeklyGoalKm ?? 0;
+  if (!goalKm) return null;
+  const w0 = weekStart(Date.now());
+  const done = list.filter(r => !r.demo && r.start >= w0).reduce((a, r) => a + r.dist, 0);
+  const pct = Math.min(100, done / (goalKm * 1000) * 100);
+  return (
+    <Link to="/app/profile" className="grid gap-1.5 rounded-xl px-1 py-1 hover:bg-muted" aria-label={`This week ${km(done)} of ${km(goalKm * 1000)} ${du()}`}>
+      <div className="num flex justify-between text-xs"><span className="text-muted-foreground">This week</span><span><b className="font-semibold">{km(done)}</b> <span className="text-muted-foreground">of {km(goalKm * 1000)} {du()}</span></span></div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct + '%' }} /></div>
+    </Link>
   );
 }
 
@@ -77,12 +97,12 @@ function LiveCard() {
         <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <div className="num text-7xl leading-none font-semibold tracking-tighter" aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">km/h</span></div>
-        <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} km/h</div></div>
+        <div className="num text-7xl leading-none font-semibold tracking-tighter" aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">{su()}</span></div>
+        <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} {su()}</div></div>
       </div>
       <div className="grid grid-cols-3 divide-x rounded-2xl bg-muted py-3 [&>*]:px-3">
-        <Stat n={km(rec.dist)} unit="km" label="Distance" />
-        <Stat n={kmh(rec.avg)} unit="km/h" label="Average" />
+        <Stat n={km(rec.dist)} unit={du()} label="Distance" />
+        <Stat n={kmh(rec.avg)} unit={su()} label="Average" />
         <Stat n={rec.brakes.length} label="Hard brakes" tone={rec.brakes.length ? 'brake' : undefined} />
       </div>
       {!st.demo && !st.warn && <p className="text-xs text-muted-foreground">{st.status}. Motion sensor {st.motion.toLowerCase()}.</p>}

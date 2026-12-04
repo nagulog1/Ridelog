@@ -119,13 +119,26 @@ export function simRide(seed: number, t0: number, extra: Partial<Ride> = {}) {
 }
 
 /* ---------- formatting ---------- */
-export const km = (m: number) => (m / 1000).toFixed(1);
-export const kmh = (v: number) => Math.round(v);
+/* Distances are stored in metres and speeds in km/h; the rider picks how they're shown. */
+export type Units = 'km' | 'mi';
+const MI = 1.609344;
+let U: Units = 'km';
+export const setUnits = (u: Units) => { U = u === 'mi' ? 'mi' : 'km' };
+export const getUnits = () => U;
+/** distance unit label */
+export const du = () => U === 'mi' ? 'mi' : 'km';
+/** speed unit label */
+export const su = () => U === 'mi' ? 'mph' : 'km/h';
+export const distNum = (m: number) => m / 1000 / (U === 'mi' ? MI : 1);
+export const speedNum = (v: number) => U === 'mi' ? v / MI : v;
+export const km = (m: number) => distNum(m).toFixed(1);
+export const kmh = (v: number) => Math.round(speedNum(v));
 export function dur(s: number) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${Math.max(1, m)} min` }
 export function clock(s: number) { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0') }
 export function when(t: number) { const d = new Date(t); return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }
 export const plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
-export const headline = (r: Ride) => `${km(r.dist)} km in ${dur(r.moving)}, top speed ${kmh(r.max)} km/h, ${plural(r.brakes.length, 'hard-braking spot')}.`;
-export const per10 = (r: Ride) => r.dist > 0 ? r.brakes.length / (r.dist / 10000) : 0;
+export const headline = (r: Ride) => `${km(r.dist)} ${du()} in ${dur(r.moving)}, top speed ${kmh(r.max)} ${su()}, ${plural(r.brakes.length, 'hard-braking spot')}.`;
+/** Hard brakes per 10 km (or per 10 miles). */
+export const per10 = (r: Ride) => r.dist > 0 ? r.brakes.length / (distNum(r.dist) / 10) : 0;
 /** Route outline for thumbnails: full points if we have them, else the server preview. */
 export const outline = (r: Ride): [number, number][] => r.pts ? r.pts.map(p => [p[0], p[1]]) : (r.preview ?? []);

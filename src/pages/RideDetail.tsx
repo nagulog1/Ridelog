@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, GitCompareArrows, Pencil, Trash2 } from 'lucide-react';
 import { rides, useRides } from '../lib/store';
-import { clock, dur, headline, km, kmh, per10, when, type Ride } from '../lib/ride';
+import { clock, du, dur, headline, km, kmh, per10, su, when, type Ride } from '../lib/ride';
 import { RideMap } from '../components/maps';
 import { SpeedChart, Stat, Tags } from '../components/bits';
 import { Button, buttonVariants } from '../components/ui/button';
@@ -57,12 +57,12 @@ export default function RideDetail() {
         </div>
 
         <Card className="grid grid-cols-2 gap-y-4 p-4 sm:grid-cols-3 [&>*]:px-1">
-          <Stat n={km(view.dist)} unit="km" label="Distance" />
+          <Stat n={km(view.dist)} unit={du()} label="Distance" />
           <Stat n={dur(view.moving)} label="Riding time" />
           <Stat n={clock(view.elapsed)} label="With stops" />
-          <Stat n={kmh(view.avg)} unit="km/h" label="Average" />
-          <Stat n={kmh(view.max)} unit="km/h" label="Top speed" />
-          <Stat n={per10(view).toFixed(1)} label="Brakes per 10 km" />
+          <Stat n={kmh(view.avg)} unit={su()} label="Average" />
+          <Stat n={kmh(view.max)} unit={su()} label="Top speed" />
+          <Stat n={per10(view).toFixed(1)} label={`Brakes per 10 ${du()}`} />
         </Card>
 
         {full && <Card className="p-4">
@@ -75,7 +75,7 @@ export default function RideDetail() {
           {view.brakes.length ? <Card className="divide-y overflow-hidden">{view.brakes.map((b, i) => (
             <button key={i} onClick={() => fly(b)} className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-muted/60">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brake text-xs font-semibold text-primary-foreground">{i + 1}</span>
-              <span className="min-w-0 flex-1"><span className="num block font-medium">{b.from} to {b.to} km/h</span><span className="block text-xs text-muted-foreground">{clock(b.s)} into the ride{b.jolt ? ', phone felt a jolt' : ''}</span></span>
+              <span className="min-w-0 flex-1"><span className="num block font-medium">{kmh(b.from)} to {kmh(b.to)} {su()}</span><span className="block text-xs text-muted-foreground">{clock(b.s)} into the ride{b.jolt ? ', phone felt a jolt' : ''}</span></span>
               <span className="num text-lg font-semibold">{b.g.toFixed(2)}<span className="ml-0.5 text-xs font-normal text-muted-foreground">g</span></span>
             </button>))}</Card>
             : <p className="text-sm text-muted-foreground">None on this ride. Smooth riding.</p>}

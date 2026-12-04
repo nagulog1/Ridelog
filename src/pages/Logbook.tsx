@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, GitCompareArrows } from 'lucide-react';
 import { useRides } from '../lib/store';
-import { dur, km, kmh, plural, when } from '../lib/ride';
+import { du, dur, km, kmh, plural, su, when } from '../lib/ride';
 import { RouteSketch, Tags } from '../components/bits';
 import { Badge } from '../components/ui/badge';
 import { buttonVariants } from '../components/ui/button';
@@ -15,7 +15,7 @@ export default function Logbook() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold">Rides</h1>
-          {list.length > 0 && <p className="num mt-1 text-sm text-muted-foreground">{plural(list.length, 'ride')}, {km(tot)} km, {plural(brakes, 'hard brake')} in total</p>}
+          {list.length > 0 && <p className="num mt-1 text-sm text-muted-foreground">{plural(list.length, 'ride')}, {km(tot)} {du()}, {plural(brakes, 'hard brake')} in total</p>}
         </div>
         {list.length > 1 && <Link to="/app/compare" className={buttonVariants({ variant: 'outline' })}><GitCompareArrows />Compare last two</Link>}
       </div>
@@ -29,9 +29,9 @@ export default function Logbook() {
                 <div className="flex flex-wrap items-center gap-2"><span className="truncate font-medium">{r.name}</span><Tags r={r} /></div>
                 <div className="truncate text-xs text-muted-foreground">{when(r.start)}</div>
                 <div className="num flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span><b className="font-semibold">{km(r.dist)}</b> km</span>
+                  <span><b className="font-semibold">{km(r.dist)}</b> {du()}</span>
                   <span>{dur(r.moving)}</span>
-                  <span>top {kmh(r.max)} km/h</span>
+                  <span>top {kmh(r.max)} {su()}</span>
                   <Badge variant={r.brakes.length ? 'brake' : 'calm'}>{plural(r.brakes.length, 'hard brake')}</Badge>
                 </div>
               </div>

@@ -1,19 +1,19 @@
 import { useSearchParams, Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useRides } from '../lib/store';
-import { dur, per10, when, type Ride } from '../lib/ride';
+import { distNum, du, dur, per10, speedNum, su, when, type Ride } from '../lib/ride';
 import { RouteSketch } from '../components/bits';
 import { Card } from '../components/ui/card';
 import { buttonVariants } from '../components/ui/button';
 import { cn } from '../lib/utils';
 
 const rows: { label: string; f: (r: Ride) => number; fmt: (v: number) => string; better: 1 | -1 | 0 }[] = [
-  { label: 'Distance', f: r => r.dist / 1000, fmt: v => v.toFixed(1) + ' km', better: 0 },
+  { label: 'Distance', f: r => distNum(r.dist), fmt: v => v.toFixed(1) + ' ' + du(), better: 0 },
   { label: 'Riding time', f: r => r.moving, fmt: v => dur(v), better: 0 },
-  { label: 'Average speed', f: r => r.avg, fmt: v => Math.round(v) + ' km/h', better: 1 },
-  { label: 'Top speed', f: r => r.max, fmt: v => Math.round(v) + ' km/h', better: 0 },
+  { label: 'Average speed', f: r => speedNum(r.avg), fmt: v => Math.round(v) + ' ' + su(), better: 1 },
+  { label: 'Top speed', f: r => speedNum(r.max), fmt: v => Math.round(v) + ' ' + su(), better: 0 },
   { label: 'Hard brakes', f: r => r.brakes.length, fmt: v => String(v), better: -1 },
-  { label: 'Hard brakes per 10 km', f: per10, fmt: v => v.toFixed(1), better: -1 },
+  { get label() { return 'Hard brakes per 10 ' + du() }, f: per10, fmt: v => v.toFixed(1), better: -1 },
 ];
 
 /** Two rides side by side. Defaults to your last two; either side can be switched. */

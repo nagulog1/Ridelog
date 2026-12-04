@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { clock, kmh, outline, type Ride } from '../lib/ride';
+import { clock, kmh, outline, su, type Ride } from '../lib/ride';
 import { Badge } from './ui/badge';
 import { cn } from '../lib/utils';
 
@@ -85,7 +85,7 @@ export function SpeedChart({ ride, onScrub }: { ride: Ride; onScrub: (p: [number
     {svg}
     {cur && <>
       <div className="pointer-events-none absolute top-5 bottom-6 w-px bg-foreground/60" style={{ left: cur.x }} />
-      <div className="num pointer-events-none absolute -top-1 -translate-x-1/2 rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground" style={{ left: Math.max(50, Math.min(W - 50, cur.x)) }}>{Math.round(cur.p[3])} km/h at {clock(cur.p[2])}</div>
+      <div className="num pointer-events-none absolute -top-1 -translate-x-1/2 rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground" style={{ left: Math.max(50, Math.min(W - 50, cur.x)) }}>{kmh(cur.p[3])} {su()} at {clock(cur.p[2])}</div>
     </>}
   </div>;
 }

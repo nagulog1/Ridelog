@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bike, GitCompareArrows, NotebookTabs, LogOut, UserRound } from 'lucide-react';
+import { useUnits } from '../lib/prefs';
+import { Avatar } from '../components/Avatar';
 import { RecorderProvider, useRecorder } from '../lib/recorder';
 import { signOut, useSession } from '../lib/auth';
 import type { Ride } from '../lib/ride';
@@ -17,6 +19,7 @@ export default function AppShell() {
     if (r) nav(`/app/rides/${r.id}`); else { setNotice(why ?? null); nav('/app') }
   }, [nav]);
   const loc = useLocation();
+  useUnits(); // re-render every screen when km/miles changes
   const onRide = loc.pathname === '/app' || loc.pathname === '/app/';
   return (
     <RecorderProvider onFinished={onFinished}>
@@ -55,14 +58,15 @@ function Account({ floating }: { floating: boolean }) {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   if (!data) return <Link to="/login" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), floating && 'shadow-float')}>Sign in</Link>;
-  const u = data.user, initial = (u.name || u.email).trim()[0]?.toUpperCase() ?? '?';
+  const u = data.user;
   return (
     <div className="relative">
-      <button aria-label="Account" aria-expanded={open} onClick={() => setOpen(o => !o)} className={cn('grid size-10 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground', floating && 'shadow-float')}>{initial}</button>
+      <button aria-label="Account" aria-expanded={open} onClick={() => setOpen(o => !o)} className={cn('rounded-full', floating && 'shadow-float')}><Avatar src={u.image} name={u.name || u.email} className="size-10 text-sm" /></button>
       {open && <>
         <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
         <div className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border bg-card p-2 shadow-float">
-          <div className="flex items-center gap-3 px-2 py-2"><UserRound className="size-4 text-muted-foreground" /><div className="min-w-0"><div className="truncate text-sm font-medium">{u.name || 'Rider'}</div><div className="truncate text-xs text-muted-foreground">{u.email}</div></div></div>
+          <div className="flex items-center gap-3 px-2 py-2"><Avatar src={u.image} name={u.name || u.email} className="size-9 text-sm" /><div className="min-w-0"><div className="truncate text-sm font-medium">{u.name || 'Rider'}</div><div className="truncate text-xs text-muted-foreground">{u.username ? '@' + u.username : u.email}</div></div></div>
+          <Link to="/app/profile" onClick={() => setOpen(false)} className={cn(buttonVariants({ variant: 'ghost' }), 'w-full justify-start')}><UserRound />Profile and settings</Link>
           <Button variant="ghost" className="w-full justify-start" onClick={async () => { setOpen(false); await signOut(); nav('/app') }}><LogOut />Sign out</Button>
         </div>
       </>}
