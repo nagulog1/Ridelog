@@ -2,6 +2,27 @@
 
 A ride diary that fills itself in. Tap **Start** before you ride and hold **Stop** when you arrive. RideLog draws your route on a real map, times it, and pins every spot where you braked hard. For example: *18 km in 35 min, top speed 62 km/h, 3 hard-braking spots.*
 
+Live at [ridelog-lime.vercel.app](https://ridelog-lime.vercel.app).
+
+## Screenshots
+
+The screenshots use a made-up rider and generated sample rides, so no real account or location data is shown.
+
+![RideLog landing page](docs/screenshots/landing.png)
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/live-ride.png" alt="Recording a ride: live speed, distance and numbered hard-brake pins on the map" width="260"><br><sub><b>Live ride</b><br>Speed, distance and hard brakes as you ride</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/rides-feed.png" alt="Rides feed with this week's distance, streak and a card for each ride" width="260"><br><sub><b>Rides</b><br>Your week at a glance and a card per ride</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/ride-detail.png" alt="Ride detail with the route coloured by speed and the hard-brake spots numbered" width="260"><br><sub><b>Ride detail</b><br>Route shaded by speed, brakes pinned</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/progress.png" alt="Progress tab with distance per month, ride days calendar and heatmap" width="260"><br><sub><b>Progress</b><br>Monthly distance, ride days and a heatmap</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/following.png" alt="Following feed showing rides from riders you follow, with kudos" width="260"><br><sub><b>Following</b><br>Rides from people you follow, with kudos</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/profile.png" alt="Profile page with avatar, bio and riding stats" width="260"><br><sub><b>Profile</b><br>Avatar, bio and lifetime stats</sub></td>
+  </tr>
+</table>
+
 ## Stack
 
 | Part | Choice |
