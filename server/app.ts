@@ -1,13 +1,19 @@
 import { Hono } from 'hono';
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, notInArray, sum } from 'drizzle-orm';
+import { csrf } from 'hono/csrf';
+import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { auth } from './auth.js';
 import { db, schema } from './db/client.js';
+import { limit } from './limit.js';
 
 type Vars = { userId: string };
 const app = new Hono<{ Variables: Vars }>().basePath('/api');
 
 app.get('/health', (c) => c.json({ ok: true }));
+
+// Refuse cross-site form posts (text/plain, urlencoded, multipart) to our own routes; Better Auth checks origins itself.
+app.use('*', async (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : csrf()(c, next)));
 
 // Sign up, sign in, sign out and session endpoints come from Better Auth.
 // Better Auth's own update-user endpoint would let a client set name and image without PATCH /api/me's checks
@@ -45,10 +51,10 @@ export function preview(pts: [number, number, number, number][], n = 80): [numbe
 const toRow = (r: RideIn, userId: string) => ({
   id: r.id, userId, name: r.name, startedAt: new Date(r.start), endedAt: new Date(r.end),
   distanceM: r.dist, movingS: r.moving, elapsedS: r.elapsed, maxKmh: r.max, avgKmh: r.avg,
-  points: r.pts, preview: preview(r.pts), brakes: r.brakes, demo: !!r.demo, updatedAt: new Date(),
+  points: r.pts, pointCount: r.pts.length, preview: preview(r.pts), brakes: r.brakes, demo: !!r.demo, updatedAt: new Date(),
 });
 type Row = typeof schema.ride.$inferSelect;
-const toSummary = (r: Omit<Row, 'points'>) => ({
+const toSummary = (r: Omit<Row, 'points' | 'pointCount'>) => ({
   id: r.id, name: r.name, start: r.startedAt.getTime(), end: r.endedAt.getTime(), dist: r.distanceM,
   moving: r.movingS, elapsed: r.elapsedS, max: r.maxKmh, avg: r.avgKmh, preview: r.preview, brakes: r.brakes, demo: r.demo,
 });
@@ -66,6 +72,10 @@ app.use('/rides', async (c, next) => {
   c.set('userId', s.user.id);
   await next();
 });
+// Per rider: reads are cheap, writes are capped harder, bulk import hardest.
+app.on(['GET'], ['/rides', '/rides/*'], limit('rides-read', 300, 60));
+app.on(['PUT', 'PATCH', 'DELETE'], '/rides/*', limit('rides-write', 60, 60));
+app.post('/rides/import', limit('rides-import', 10, 60 * 10));
 
 const { ride } = schema;
 const summaryCols = {
@@ -85,24 +95,40 @@ app.get('/rides/:id', async (c) => {
   return c.json({ ride: { ...toSummary(r), pts: r.points } });
 });
 
+// Storage quota per rider. A long ride is ~10k points, so these leave plenty of room for real use.
+export const MAX_RIDES = 2000;
+export const MAX_POINTS = 2_000_000;
+
+class QuotaError extends Error {}
+
 async function upsert(rows: RideIn[], userId: string) {
   // Never let one rider overwrite another rider's ride id.
   const ids = rows.map((r) => r.id);
   const taken = ids.length ? await db.select({ id: ride.id, userId: ride.userId }).from(ride).where(inArray(ride.id, ids)) : [];
   const foreign = new Set(taken.filter((t) => t.userId !== userId).map((t) => t.id));
   const ok = rows.filter((r) => !foreign.has(r.id));
+  if (ok.length) {
+    // What the rider will store once this batch lands: everything else they have, plus this batch.
+    const okIds = ok.map((r) => r.id);
+    const [rest] = await db.select({ n: count(), pts: sum(ride.pointCount) }).from(ride)
+      .where(and(eq(ride.userId, userId), notInArray(ride.id, okIds)));
+    const rides = rest.n + ok.length, pts = Number(rest.pts ?? 0) + ok.reduce((a, r) => a + r.pts.length, 0);
+    if (rides > MAX_RIDES || pts > MAX_POINTS) throw new QuotaError();
+  }
   for (const r of ok) {
     const v = toRow(r, userId);
-    // The where clause stops a race where another rider claims the id between the check above and this write.
-    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: { ...v, userId: undefined } as any, where: eq(ride.userId, userId) });
+    // setWhere: even if a race slips past the check above, a conflicting row owned by someone else is never touched.
+    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: { ...v, userId: undefined } as any, setWhere: eq(ride.userId, userId) });
   }
   return { saved: ok.map((r) => r.id), rejected: [...foreign] };
 }
+const QUOTA_MSG = `Your logbook is full (up to ${MAX_RIDES.toLocaleString("en")} rides). Delete some old rides to sync new ones.`;
 
 app.put('/rides/:id', async (c) => {
   const body = rideIn.safeParse(await c.req.json().catch(() => null));
   if (!body.success || body.data.id !== c.req.param('id')) return c.json({ error: 'That ride data isn’t valid.' }, 400);
-  const res = await upsert([body.data], c.get('userId'));
+  const res = await upsert([body.data], c.get('userId')).catch((e) => { if (e instanceof QuotaError) return null; throw e });
+  if (!res) return c.json({ error: QUOTA_MSG }, 413);
   if (res.rejected.length) return c.json({ error: 'Ride id already in use.' }, 409);
   return c.json({ ok: true });
 });
@@ -110,7 +136,9 @@ app.put('/rides/:id', async (c) => {
 app.post('/rides/import', async (c) => {
   const body = z.object({ rides: z.array(rideIn).max(200) }).safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'That ride data isn’t valid.' }, 400);
-  return c.json(await upsert(body.data.rides, c.get('userId')));
+  const res = await upsert(body.data.rides, c.get('userId')).catch((e) => { if (e instanceof QuotaError) return null; throw e });
+  if (!res) return c.json({ error: QUOTA_MSG }, 413);
+  return c.json(res);
 });
 
 app.patch('/rides/:id', async (c) => {
@@ -136,6 +164,8 @@ const signedIn = async (c: any, next: () => Promise<void>) => {
 };
 app.use('/me', signedIn);
 app.use('/me/*', signedIn);
+app.on(['PATCH', 'PUT', 'DELETE'], ['/me', '/me/*'], limit('me-write', 30, 60));
+app.get('/username', limit('username', 60, 60));
 
 const RESERVED = new Set(['admin', 'api', 'app', 'ridelog', 'support', 'help', 'login', 'signup', 'me', 'root', 'null', 'undefined']);
 const usernameRule = z.string().trim().toLowerCase()
@@ -191,14 +221,25 @@ app.patch('/me', async (c) => {
 
 // Photos arrive already squared and shrunk by the browser, as a data URL.
 const MAX_PHOTO = 400_000;
+
+/** The real image type from the file's first bytes, whatever the data URL claims. */
+export function sniffImage(b: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
 app.put('/me/avatar', async (c) => {
   const body = z.object({ data: z.string().max(MAX_PHOTO * 1.4) }).safeParse(await c.req.json().catch(() => null));
   const m = body.success ? /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(body.data.data) : null;
   if (!m) return c.json({ error: 'Choose a JPEG, PNG or WebP photo.' }, 400);
   if (m[2].length * 0.75 > MAX_PHOTO) return c.json({ error: 'That photo is too large.' }, 413);
-  const id = c.get('userId'), now = new Date();
-  await db.insert(avatar).values({ userId: id, mime: m[1], data: m[2], updatedAt: now })
-    .onConflictDoUpdate({ target: avatar.userId, set: { mime: m[1], data: m[2], updatedAt: now } });
+  const bytes = Buffer.from(m[2], 'base64');
+  const mime = sniffImage(bytes);
+  if (!mime || bytes.length > MAX_PHOTO) return c.json({ error: 'Choose a JPEG, PNG or WebP photo.' }, 400);
+  const id = c.get('userId'), now = new Date(), data = bytes.toString('base64');
+  await db.insert(avatar).values({ userId: id, mime, data, updatedAt: now })
+    .onConflictDoUpdate({ target: avatar.userId, set: { mime, data, updatedAt: now } });
   const image = `/api/avatars/${encodeURIComponent(id)}?v=${now.getTime().toString(36)}`;
   await db.update(user).set({ image, updatedAt: now }).where(eq(user.id, id));
   return c.json({ image });
@@ -215,9 +256,15 @@ app.delete('/me/avatar', async (c) => {
 app.get('/avatars/:id', async (c) => {
   const [a] = await db.select().from(avatar).where(eq(avatar.userId, c.req.param('id')));
   if (!a) return c.json({ error: 'No photo.' }, 404);
-  return c.body(Buffer.from(a.data, 'base64'), 200, { 'content-type': a.mime, 'cache-control': 'public, max-age=31536000, immutable' });
+  return c.body(Buffer.from(a.data, 'base64'), 200, {
+    'content-type': a.mime, 'cache-control': 'public, max-age=31536000, immutable',
+    // Even if a stored file isn't what it claims, the browser must never run it as a page.
+    'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'content-disposition': 'inline',
+  });
 });
 
-app.onError((err, c) => { console.error(err); return c.json({ error: 'Something went wrong on the server.' }, 500); });
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.status === 403 ? 'Request blocked.' : err.message }, err.status);
+  console.error(err); return c.json({ error: 'Something went wrong on the server.' }, 500); });
 
 export default app;

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index, integer } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index, integer, bigint } from 'drizzle-orm/pg-core';
 
 /* Better Auth core tables (user, session, account, verification). */
 export const user = pgTable('user', {
@@ -54,6 +54,21 @@ export const verification = pgTable('verification', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/* Better Auth's rate-limit counters (rateLimit.storage = 'database'), shared by every serverless instance. */
+export const rateLimit = pgTable('rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
+
+/* Fixed-window counters for the RideLog API (see server/limit.ts). windowStart is epoch ms. */
+export const apiRateLimit = pgTable('api_rate_limit', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  windowStart: bigint('window_start', { mode: 'number' }).notNull(),
+});
+
 /* Profile photos live outside the user row so every session check stays small. data is base64. */
 export const avatar = pgTable('avatar', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
@@ -75,6 +90,8 @@ export const ride = pgTable('ride', {
   maxKmh: doublePrecision('max_kmh').notNull(),
   avgKmh: doublePrecision('avg_kmh').notNull(),
   points: jsonb('points').$type<[number, number, number, number][]>().notNull(),
+  // Kept alongside points so the per-rider storage quota is a cheap sum.
+  pointCount: integer('point_count').notNull().default(0),
   preview: jsonb('preview').$type<[number, number][]>().notNull(),
   brakes: jsonb('brakes').$type<Brake[]>().notNull(),
   demo: boolean('demo').notNull().default(false),
