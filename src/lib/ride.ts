@@ -10,6 +10,8 @@ export type Ride = {
   demo?: boolean; sample?: boolean;
   /** local-only flags */
   synced?: boolean; owner?: string;
+  /** from the server: kudos other riders gave this ride */
+  kudos?: number;
 };
 export type Fix = { lat: number; lng: number; t: number; speed: number | null; acc: number | null };
 

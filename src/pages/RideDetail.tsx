@@ -10,6 +10,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 import { Splits, BestEfforts } from '../components/insights';
+import { KudosOnMyRide } from '../components/social';
 
 export default function RideDetail() {
   const { id = '' } = useParams();
@@ -56,6 +57,8 @@ export default function RideDetail() {
             : <button className="group mt-1 flex items-center gap-2 text-left" onClick={() => setEditing(true)}><h1 className="text-2xl font-semibold">{r.name}</h1><Pencil className="size-4 text-muted-foreground opacity-60 group-hover:opacity-100" /><span className="sr-only">Rename</span></button>}
           <p className="num mt-2 text-muted-foreground">{headline(r)}</p>
         </div>
+
+        {!!r.kudos && <KudosOnMyRide id={r.id} count={r.kudos} />}
 
         <Card className="grid grid-cols-2 gap-y-4 p-4 sm:grid-cols-3 [&>*]:px-1">
           <Stat n={km(view.dist)} unit={du()} label="Distance" />

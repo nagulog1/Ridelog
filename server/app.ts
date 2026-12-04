@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, count, desc, eq, inArray, ne, notInArray, sum } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArray, or, sql, sum } from 'drizzle-orm';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -78,6 +78,7 @@ app.on(['PUT', 'PATCH', 'DELETE'], '/rides/*', limit('rides-write', 60, 60));
 app.post('/rides/import', limit('rides-import', 10, 60 * 10));
 
 const { ride } = schema;
+const kudosCount = sql<number>`(select count(*)::int from ${schema.kudos} where ${schema.kudos.rideId} = ${ride.id})`;
 const summaryCols = {
   id: ride.id, userId: ride.userId, name: ride.name, startedAt: ride.startedAt, endedAt: ride.endedAt, distanceM: ride.distanceM,
   movingS: ride.movingS, elapsedS: ride.elapsedS, maxKmh: ride.maxKmh, avgKmh: ride.avgKmh, preview: ride.preview, brakes: ride.brakes,
@@ -85,8 +86,8 @@ const summaryCols = {
 };
 
 app.get('/rides', async (c) => {
-  const rows = await db.select(summaryCols).from(ride).where(eq(ride.userId, c.get('userId'))).orderBy(desc(ride.startedAt)).limit(500);
-  return c.json({ rides: rows.map(toSummary) });
+  const rows = await db.select({ ...summaryCols, kudos: kudosCount }).from(ride).where(eq(ride.userId, c.get('userId'))).orderBy(desc(ride.startedAt)).limit(500);
+  return c.json({ rides: rows.map((r) => ({ ...toSummary(r), kudos: r.kudos })) });
 });
 
 app.get('/rides/:id', async (c) => {
@@ -261,6 +262,99 @@ app.get('/avatars/:id', async (c) => {
     // Even if a stored file isn't what it claims, the browser must never run it as a page.
     'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'content-disposition': 'inline',
   });
+});
+
+
+/* ---------- Social: follow riders, see their rides, give kudos ---------- */
+const { follow, kudos } = schema;
+const socialAuth = async (c: any, next: () => Promise<void>) => {
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return c.json({ error: 'Sign in to follow riders.' }, 401);
+  c.set('userId', s.user.id);
+  await next();
+};
+app.use('/social/*', socialAuth);
+app.get('/social/*', limit('social-read', 300, 60));
+app.on(['PUT', 'DELETE'], '/social/*', limit('social-write', 60, 60));
+app.on(['PUT', 'DELETE'], '/rides/:id/kudos', limit('kudos', 120, 60));
+
+const riderCols = { username: user.username, name: user.name, image: user.image };
+const iFollow = (me: string) => sql<boolean>`exists (select 1 from ${follow} where ${follow.followerId} = ${me} and ${follow.followeeId} = ${user.id})`;
+
+/** Counts plus the riders you follow. */
+app.get('/social/me', async (c) => {
+  const me = c.get('userId');
+  const [[a], [b], list] = await Promise.all([
+    db.select({ n: count() }).from(follow).where(eq(follow.followerId, me)),
+    db.select({ n: count() }).from(follow).where(eq(follow.followeeId, me)),
+    db.select(riderCols).from(follow).innerJoin(user, eq(user.id, follow.followeeId)).where(eq(follow.followerId, me)).orderBy(desc(follow.createdAt)).limit(200),
+  ]);
+  return c.json({ following: a.n, followers: b.n, list: list.map((r) => ({ ...r, following: true })) });
+});
+
+/** Find riders by username or name. Only riders who picked a username can be found. */
+app.get('/social/search', async (c) => {
+  const q = (c.req.query('q') ?? '').trim().replace(/^@/, '').slice(0, 40);
+  if (q.length < 2) return c.json({ riders: [] });
+  const like = q.replace(/[\\%_]/g, (m) => '\\' + m);
+  const me = c.get('userId');
+  const rows = await db.select({ ...riderCols, following: iFollow(me) }).from(user)
+    .where(and(isNotNull(user.username), ne(user.id, me), or(ilike(user.username, like + '%'), ilike(user.name, '%' + like + '%'))))
+    .orderBy(user.username).limit(10);
+  return c.json({ riders: rows });
+});
+
+const findRider = async (username: string) => (await db.select({ id: user.id }).from(user).where(eq(user.username, username.toLowerCase())).limit(1))[0];
+app.put('/social/follow/:username', async (c) => {
+  const me = c.get('userId'), them = await findRider(c.req.param('username'));
+  if (!them) return c.json({ error: 'No rider with that username.' }, 404);
+  if (them.id === me) return c.json({ error: 'You can’t follow yourself.' }, 400);
+  const [n] = await db.select({ n: count() }).from(follow).where(eq(follow.followerId, me));
+  if (n.n >= 1000) return c.json({ error: 'You follow the most riders allowed (1,000).' }, 400);
+  await db.insert(follow).values({ followerId: me, followeeId: them.id }).onConflictDoNothing();
+  return c.json({ ok: true });
+});
+app.delete('/social/follow/:username', async (c) => {
+  const them = await findRider(c.req.param('username'));
+  if (them) await db.delete(follow).where(and(eq(follow.followerId, c.get('userId')), eq(follow.followeeId, them.id)));
+  return c.json({ ok: true });
+});
+
+/** Rides from the riders you follow, newest first. Page back with ?before=<ms>. */
+app.get('/social/feed', async (c) => {
+  const me = c.get('userId'), before = Number(c.req.query('before')) || Date.now() + 86400000;
+  const rows = await db.select({
+    ...summaryCols, rider: riderCols, kudos: kudosCount,
+    mine: sql<boolean>`exists (select 1 from ${kudos} where ${kudos.rideId} = ${ride.id} and ${kudos.userId} = ${me})`,
+  }).from(ride)
+    .innerJoin(follow, and(eq(follow.followeeId, ride.userId), eq(follow.followerId, me)))
+    .innerJoin(user, eq(user.id, ride.userId))
+    .where(and(eq(ride.demo, false), lt(ride.startedAt, new Date(before))))
+    .orderBy(desc(ride.startedAt)).limit(30);
+  return c.json({ rides: rows.map((r) => ({ ...toSummary(r), rider: r.rider, kudos: r.kudos, kudoed: r.mine })) });
+});
+
+/** Kudos: only on rides of riders you follow, never your own. */
+app.put('/rides/:id/kudos', async (c) => {
+  const me = c.get('userId');
+  const [r] = await db.select({ owner: ride.userId }).from(ride)
+    .innerJoin(follow, and(eq(follow.followeeId, ride.userId), eq(follow.followerId, me)))
+    .where(eq(ride.id, c.req.param('id'))).limit(1);
+  if (!r) return c.json({ error: 'Follow this rider to give kudos.' }, 404);
+  await db.insert(kudos).values({ rideId: c.req.param('id'), userId: me }).onConflictDoNothing();
+  return c.json({ ok: true });
+});
+app.delete('/rides/:id/kudos', async (c) => {
+  await db.delete(kudos).where(and(eq(kudos.rideId, c.req.param('id')), eq(kudos.userId, c.get('userId'))));
+  return c.json({ ok: true });
+});
+
+/** Who gave kudos on one of your own rides. */
+app.get('/rides/:id/kudos', async (c) => {
+  const [own] = await db.select({ id: ride.id }).from(ride).where(and(eq(ride.id, c.req.param('id')), eq(ride.userId, c.get('userId'))));
+  if (!own) return c.json({ error: 'Ride not found.' }, 404);
+  const rows = await db.select(riderCols).from(kudos).innerJoin(user, eq(user.id, kudos.userId)).where(eq(kudos.rideId, own.id)).orderBy(desc(kudos.createdAt)).limit(100);
+  return c.json({ riders: rows });
 });
 
 app.onError((err, c) => {

@@ -112,3 +112,7 @@
 .feed-map path { stroke: var(--light); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--amber) 35%, transparent)); }
 /* Activity calendar cells */
 .cal-cell { width: 100%; aspect-ratio: 1; border-radius: 3px; background: var(--muted); }
+/* Kudos: a small pop when you give one. */
+@keyframes kudos-pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) rotate(-12deg) } 100% { transform: scale(1) } }
+.kudos-pop { animation: kudos-pop .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .kudos-pop { animation: none } }
