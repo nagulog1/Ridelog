@@ -106,3 +106,9 @@
 /* Stock photos are graded into the palette: monochrome and dark, so lime stays the only colour on the page. */
 .photo-dark { filter: grayscale(1) contrast(1.15) brightness(.62); }
 .photo-deep { filter: grayscale(1) contrast(1.2) brightness(.42); }
+
+/* Feed card route: drawn on dotted "map paper" so it reads as a place, without loading tiles per card. */
+.feed-map.feed-map { background-color: var(--surface); background-image: radial-gradient(color-mix(in srgb, var(--light) 10%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
+.feed-map path { stroke: var(--light); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--amber) 35%, transparent)); }
+/* Activity calendar cells */
+.cal-cell { width: 100%; aspect-ratio: 1; border-radius: 3px; background: var(--muted); }

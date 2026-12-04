@@ -113,3 +113,25 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
   useEffect(() => { const s = st.current; if (s && focus) s.map.flyTo({ center: [focus.lng, focus.lat], zoom: 17, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900 }) }, [focus]);
   return <div className={className} ref={box} />;
 }
+
+/** Every ride drawn on one map. Lines are faint, so the streets you ride most glow brightest. */
+export function HeatMap({ rides, className = 'map' }: { rides: Ride[]; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const lines = rides.map(r => outline(r)).filter(l => l.length > 1);
+    if (!lines.length) return;
+    let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+    for (const l of lines) for (const p of l) { w = Math.min(w, p[1]); e = Math.max(e, p[1]); s = Math.min(s, p[0]); n = Math.max(n, p[0]) }
+    const map = makeMap(box.current!, [(w + e) / 2, (s + n) / 2], 12);
+    map.fitBounds([[w, s], [e, n]], { padding: 40, duration: 0 });
+    const data = { type: 'FeatureCollection', features: lines.map(l => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.map(p => [p[1], p[0]]) } })) } as any;
+    const lime = cssColor('var(--primary)');
+    onLoad(map, () => {
+      map.addSource('heat', { type: 'geojson', data });
+      map.addLayer({ id: 'heat-glow', type: 'line', source: 'heat', paint: { 'line-color': lime, 'line-opacity': .12, 'line-blur': 6, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 16, 16] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      map.addLayer({ id: 'heat', type: 'line', source: 'heat', paint: { 'line-color': lime, 'line-opacity': .45, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 16, 3.5] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+    });
+    return () => map.remove();
+  }, [rides]);
+  return <div className={className} ref={box} />;
+}

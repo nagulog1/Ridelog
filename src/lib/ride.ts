@@ -64,13 +64,19 @@ export class Recorder {
   finish(tEnd: number, extra: Partial<Ride> = {}): Ride {
     const t0 = this.pts.length ? this.pts[0].t : this.t0;
     return {
-      id: newId(tEnd), name: 'Ride', start: t0, end: tEnd, dist: this.dist, moving: this.moving,
+      id: newId(tEnd), name: timeName(t0), start: t0, end: tEnd, dist: this.dist, moving: this.moving,
       elapsed: (tEnd - this.t0) / 1000, max: this.max * 3.6, avg: this.avg,
       pts: this.pts.map(p => [+p.lat.toFixed(6), +p.lng.toFixed(6), Math.round((p.t - t0) / 100) / 10, Math.round(p.v * 36) / 10] as Point),
       brakes: this.brakes.map(b => ({ lat: +b.lat.toFixed(6), lng: +b.lng.toFixed(6), s: Math.round((b.t - t0) / 1000), from: Math.round(b.from), to: Math.round(b.to), g: Math.round(b.g * 100) / 100, jolt: b.jolt })),
       ...extra,
     };
   }
+}
+
+/** Strava-ish default names: "Morning ride", "Evening ride". */
+export function timeName(t: number) {
+  const h = new Date(t).getHours();
+  return h < 4 ? 'Night ride' : h < 11 ? 'Morning ride' : h < 14 ? 'Lunch ride' : h < 18 ? 'Afternoon ride' : h < 21 ? 'Evening ride' : 'Night ride';
 }
 
 export function newId(t = Date.now()) {
