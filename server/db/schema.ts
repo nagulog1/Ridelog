@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, doublePrecision, jsonb, index, integer } from 'drizzle-orm/pg-core';
 
 /* Better Auth core tables (user, session, account, verification). */
 export const user = pgTable('user', {
@@ -7,6 +7,13 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  // Profile: set from the Profile page through PATCH /api/me (never from sign-up).
+  username: text('username').unique(),
+  bio: text('bio'),
+  vehicle: text('vehicle'),
+  city: text('city'),
+  units: text('units').notNull().default('km'),
+  weeklyGoalKm: integer('weekly_goal_km').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -44,6 +51,14 @@ export const verification = pgTable('verification', {
   value: text('value').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* Profile photos live outside the user row so every session check stays small. data is base64. */
+export const avatar = pgTable('avatar', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  mime: text('mime').notNull(),
+  data: text('data').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

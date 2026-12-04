@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import { useSession } from './lib/auth';
 import { rides } from './lib/store';
+import { applyUnits } from './lib/prefs';
 import Landing from './pages/Landing';
 import AuthPage from './pages/AuthPage';
 import AppShell from './pages/AppShell';
@@ -11,12 +12,14 @@ import RideHome from './pages/RideHome';
 import Logbook from './pages/Logbook';
 import RideDetail from './pages/RideDetail';
 import Compare from './pages/Compare';
+import Profile from './pages/Profile';
 
 /** Keeps the ride store in step with whoever is signed in. */
 function SessionSync() {
   const { data, isPending } = useSession();
   const u = data?.user;
   useEffect(() => { if (!isPending) rides.setUser(u ? { id: u.id, name: u.name, email: u.email } : null) }, [isPending, u?.id]);
+  useEffect(() => { if (u?.units) applyUnits(u.units) }, [u?.units]);
   return null;
 }
 
@@ -33,6 +36,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="rides" element={<Logbook />} />
           <Route path="rides/:id" element={<RideDetail />} />
           <Route path="compare" element={<Compare />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

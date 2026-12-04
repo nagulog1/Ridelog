@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { outline, type Ride } from '../lib/ride';
+import { kmh, outline, su, type Ride } from '../lib/ride';
 
 const LIGHT = import.meta.env.VITE_MAP_STYLE_LIGHT || 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const DARK = import.meta.env.VITE_MAP_STYLE_DARK || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
@@ -95,7 +95,7 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
     ride.brakes.forEach((b, i) => {
       const pop = new maplibregl.Popup({ offset: 16, closeButton: false });
       const body = document.createElement('div'); const strong = document.createElement('b'); strong.textContent = `Hard brake ${i + 1}`;
-      body.append(strong, document.createElement('br'), `${b.from} to ${b.to} km/h, ${b.g.toFixed(2)} g`); pop.setDOMContent(body);
+      body.append(strong, document.createElement('br'), `${kmh(b.from)} to ${kmh(b.to)} ${su()}, ${b.g.toFixed(2)} g`); pop.setDOMContent(body);
       new maplibregl.Marker({ element: pin(i + 1) }).setLngLat([b.lng, b.lat]).setPopup(pop).addTo(map);
     });
     return () => { map.remove(); st.current = null };
