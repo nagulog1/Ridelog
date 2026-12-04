@@ -11,14 +11,23 @@ const subs = new Set<() => void>();
 const emit = () => { state = { ...state }; subs.forEach(f => f()) };
 const set = (p: Partial<State>) => { Object.assign(state, p); emit() };
 
+/** Sample rides saved before demo routes followed real streets get redrawn once, keeping their id, name and time. */
+const SAMPLES_V = 'ridelog.samples.v', SAMPLE_SEEDS = [7, 31];
+function redrawSamples(list: Ride[]): Ride[] {
+  if (localStorage.getItem(SAMPLES_V) === '2') return list;
+  localStorage.setItem(SAMPLES_V, '2');
+  let n = 0;
+  return list.map(r => r.sample ? { ...simRide(SAMPLE_SEEDS[n++ % 2], r.start, { name: r.name, sample: true }), id: r.id } : r);
+}
+
 function readLocal(): Ride[] {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return redrawSamples(JSON.parse(raw));
     const old = localStorage.getItem(OLD_KEY); // rides saved by RideLog v1
     if (old) return (JSON.parse(old) as Ride[]).map(r => ({ ...r, synced: false }));
     if (localStorage.getItem(SEEDED) !== '1') {
-      localStorage.setItem(SEEDED, '1');
+      localStorage.setItem(SEEDED, '1'); localStorage.setItem(SAMPLES_V, '2');
       const now = Date.now();
       return [simRide(7, now - 86400000 * 2 - 3600000 * 5, { name: 'Saturday loop', sample: true }), simRide(31, now - 86400000 - 3600000 * 4, { name: 'Evening ride', sample: true })];
     }
