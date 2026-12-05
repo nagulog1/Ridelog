@@ -177,6 +177,8 @@
 .odo-strip { display: flex; flex-direction: column; transition-property: transform; transition-timing-function: cubic-bezier(.2, .7, .1, 1); }
 .odo-strip > span { height: 1em; display: block; }
 .odo-sep { font-size: clamp(72px, 22vw, 168px); line-height: 1; font-weight: 600; width: .22em; text-align: center; }
+/* The app's home screen uses a smaller dial. */
+.odo-sm .odo-cell, .odo-sm .odo-sep { font-size: clamp(60px, 19vw, 96px); }
 
 /* Landing: the hero route draws itself, then the brake pins drop in. */
 .route-hero { -webkit-mask: linear-gradient(to bottom, #000 84%, transparent); mask: linear-gradient(to bottom, #000 84%, transparent); }

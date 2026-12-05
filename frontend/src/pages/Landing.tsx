@@ -123,7 +123,6 @@ export default function Landing() {
                 ['Tap Start', 'Allow location “all the time” so it keeps recording with the screen off. Hold Stop when you arrive.']].map(([t, d], n) => (
                 <li key={t} className="border-t pt-6"><span className="num grid size-9 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{n + 1}</span><h3 className="mt-4 text-xl font-semibold">{t}</h3><p className="mt-2 text-muted-foreground">{d}</p></li>))}
             </ol>
-            <DownloadButton className="mt-12" />
           </div>
         </section>
 
@@ -158,16 +157,13 @@ export default function Landing() {
           <div className="mx-auto max-w-6xl">
             <img src="/icon.svg" alt="" className="size-16 rounded-2xl" />
             <h2 className="mt-6 max-w-[14ch] text-5xl leading-[1.02] font-semibold tracking-tight md:text-7xl">Your next ride writes itself.</h2>
-            <p className="mt-4 max-w-[44ch] text-lg text-muted-foreground">Get the app, lock your screen and go. Sign in when you want your rides on the web too.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <DownloadButton />
-              <Link className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'rounded-full text-muted-foreground')} to={web.to}>{web.label}</Link>
-            </div>
+            <p className="mt-4 max-w-[44ch] text-lg text-muted-foreground">Lock your screen and go. Sign in when you want your rides on the web too.</p>
+            <Link className={cn(buttonVariants({ variant: 'outline', size: 'xl' }), 'mt-8 rounded-full bg-transparent px-7 max-sm:w-full')} to={web.to}>{data ? 'Open RideLog' : 'Try a demo ride'}</Link>
           </div>
         </section>
       </main>
 
-      <footer className="border-t"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground md:px-6"><Logo className="text-foreground" /><nav className="flex flex-wrap gap-5"><a href={APK_URL} download className="hover:text-foreground">Android app</a><Link to="/app" className="hover:text-foreground">Web app</Link><Link to="/login" className="hover:text-foreground">Sign in</Link><a href="#faq" className="hover:text-foreground">Questions</a></nav></div>
+      <footer className="border-t"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground md:px-6"><Logo className="text-foreground" /><nav className="flex flex-wrap gap-5"><Link to="/app" className="hover:text-foreground">Web app</Link><Link to="/login" className="hover:text-foreground">Sign in</Link><a href="#faq" className="hover:text-foreground">Questions</a></nav></div>
         <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-muted-foreground md:px-6">Photos on Unsplash by {(['wetStreet', 'vegas', 'bikeMilan', 'openRoad', 'lightTrails'] as PhotoKey[]).map((k, i, a) => <span key={k}><a className="underline underline-offset-2 hover:text-foreground" href={photos[k].page} target="_blank" rel="noreferrer">{photos[k].by}</a>{i < a.length - 2 ? ', ' : i === a.length - 2 ? ' and ' : '.'}</span>)}</p>
       </footer>
     </div>

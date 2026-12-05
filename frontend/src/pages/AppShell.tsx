@@ -1,6 +1,7 @@
+import { isNativeApp } from '../lib/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bike, ChartColumnBig, GitCompareArrows, MapPin, NotebookTabs, LogOut, UserRound, Users } from 'lucide-react';
+import { Bike, ChartColumnBig, GitCompareArrows, House, MapPin, NotebookTabs, LogOut, UserRound, Users } from 'lucide-react';
 import { social, usePendingRequests } from '../lib/social';
 import { useUnits } from '../lib/prefs';
 import { Avatar } from '../components/Avatar';
@@ -23,6 +24,12 @@ export default function AppShell() {
   const loc = useLocation();
   useUnits(); // re-render every screen when km/miles changes
   const onRide = loc.pathname === '/app' || loc.pathname === '/app/';
+  // The app opens at /app (its start URL). Show its home first, once per launch, unless a ride is being recorded.
+  useEffect(() => {
+    if (!isNativeApp || !onRide || sessionStorage.getItem('ridelog.launched')) return;
+    sessionStorage.setItem('ridelog.launched', '1');
+    if (!loc.search) nav('/app/home', { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <RecorderProvider onFinished={onFinished}>
       <div className="relative flex h-dvh flex-col">
@@ -37,14 +44,17 @@ export default function AppShell() {
 }
 
 const tabs = [
+  ...(isNativeApp ? [{ to: '/app/home', label: 'Home', Icon: House, end: true }] : []),
   { to: '/app', label: 'Ride', Icon: Bike, end: true },
   { to: '/app/rides', label: 'Rides', Icon: NotebookTabs, end: false },
   { to: '/app/places', label: 'Places', Icon: MapPin, end: true },
   { to: '/app/friends', label: 'Friends', Icon: Users, end: true },
-  { to: '/app/progress', label: 'Progress', Icon: ChartColumnBig, end: true },
+  // Five tabs fit under the thumb. In the app, Home takes a slot, so Progress moves to the Rides page's week card.
+  { to: '/app/progress', label: 'Progress', Icon: ChartColumnBig, end: true, wide: isNativeApp },
   // Compare stays in the top bar on wide screens; on phones it's the button on the Rides page.
   { to: '/app/compare', label: 'Compare', Icon: GitCompareArrows, end: true, wide: true },
 ];
+const phoneTabs = tabs.filter(t => !t.wide);
 
 /** Keeps the Friends badge fresh: on load, when the app comes back to the front, and once a minute. */
 function usePendingPoll() {
@@ -65,7 +75,7 @@ function Header({ floating }: { floating: boolean }) {
   const pending = usePendingRequests();
   return (
     <header className={cn('z-20 flex items-center gap-3 px-4 py-3 md:px-6', floating ? 'pointer-events-none absolute inset-x-0 top-0' : 'border-b bg-background')}>
-      <Link to={live ? '/app' : '/'} aria-label="RideLog home" className={cn('pointer-events-auto rounded-xl', floating && 'bg-card px-3 py-2 shadow-float')}><Logo /></Link>
+      <Link to={live ? '/app' : isNativeApp ? '/app/home' : '/'} aria-label="RideLog home" className={cn('pointer-events-auto rounded-xl', floating && 'bg-card px-3 py-2 shadow-float')}><Logo /></Link>
       <nav aria-label="Main" className="pointer-events-auto ml-4 hidden gap-1 rounded-xl md:flex">
         {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card shadow-float', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}{t.to === '/app/friends' && <Badge n={pending} />}</NavLink>)}
       </nav>
@@ -100,8 +110,8 @@ function TabBar() {
   const { live } = useRecorder();
   const pending = usePendingPoll();
   return (
-    <nav aria-label="Main" className="pb-safe z-20 grid grid-cols-5 border-t bg-card md:hidden">
-      {tabs.filter(t => !t.wide).map(t => (
+    <nav aria-label="Main" className={cn('pb-safe z-20 grid border-t bg-card md:hidden', phoneTabs.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}>
+      {phoneTabs.map(t => (
         <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground', isActive && 'text-foreground')}>
           {({ isActive }) => <>
             <span className={cn('relative grid h-7 w-12 place-items-center rounded-full transition-colors', isActive && 'bg-muted')}><t.Icon className="size-5" />{t.to === '/app/friends' && <Badge n={pending} className="absolute -top-0.5 right-1.5" />}</span>
