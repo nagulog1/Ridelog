@@ -37,6 +37,15 @@ export function watchFixes(onFix: (f: Fix) => void, onError: (e: GeoError) => vo
   return () => navigator.geolocation.clearWatch(w);
 }
 
+/** Asks for location once, for the app's welcome screen. True when a fix comes back. In the app the WebView
+    request raises Android's own permission prompt; "all the time" is asked again when the first ride starts. */
+export function askLocation(): Promise<boolean> {
+  if (!('geolocation' in navigator)) return Promise.resolve(false);
+  return new Promise(ok => navigator.geolocation.getCurrentPosition(() => ok(true), e => ok(e.code !== 1), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }));
+}
+/** Opens RideLog's page in Android settings, where location can be set to "Allow all the time". */
+export const openLocationSettings = () => { BackgroundGeolocation?.openSettings().catch(() => { /* older shell */ }) };
+
 /* App chrome: mark <html> so CSS can make room for the status bar, and keep the status bar icons readable
    when the theme flips between light and dark. */
 if (isNativeApp && typeof document !== 'undefined') {
