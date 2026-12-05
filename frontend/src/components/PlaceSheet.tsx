@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Lock, Navigation, Trash2, Users, X } from 'lucide-react';
-import { directionsUrl, places, type FriendPlace, type Place } from '../lib/places';
+import { useNavigate } from 'react-router-dom';
+import { places, type FriendPlace, type Place } from '../lib/places';
+import { planTo } from '../lib/nav';
 import { when } from '../lib/ride';
 import { Avatar } from './Avatar';
-import { Button, buttonVariants } from './ui/button';
+import { Button } from './ui/button';
 import { cn } from '../lib/utils';
 
 type Props =
@@ -19,6 +21,9 @@ export function PlaceSheet(p: Props) {
   const [shared, setShared] = useState(start?.shared ?? false);
   const [sure, setSure] = useState(false);
   const spot = p.mode === 'new' ? p.spot : p.place;
+  const nav = useNavigate();
+  /** Turn-by-turn to this place on the Ride screen. */
+  const go = () => { planTo({ name: (start?.caption || 'Pinned place').slice(0, 60), label: p.mode === 'friend' ? `${p.place.rider.name}’s pin` : 'Your pin', lat: spot.lat, lng: spot.lng }); p.onClose(); nav('/app') };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') p.onClose() };
     document.addEventListener('keydown', k);
@@ -46,7 +51,7 @@ export function PlaceSheet(p: Props) {
             <Avatar src={p.place.rider.image} name={p.place.rider.name} className="size-9 text-xs" />
             <p className="min-w-0 flex-1 text-base">{p.place.caption || <span className="text-muted-foreground">No caption</span>}</p>
           </div>
-          <a href={directionsUrl(spot)} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'xl' }), 'w-full')}><Navigation />Directions</a>
+          <Button size="xl" className="w-full" onClick={go}><Navigation />Ride here</Button>
         </> : <>
           <label className="grid gap-1.5">
             <span className="flex justify-between text-sm font-medium">Caption<span className="num font-normal text-muted-foreground">{caption.length}/140</span></span>
@@ -65,7 +70,7 @@ export function PlaceSheet(p: Props) {
             {p.mode === 'edit' && <>
               <Button variant={sure ? 'destructive' : 'outline'} size="xl" aria-label={sure ? 'Tap again to delete' : 'Delete place'} className={sure ? 'px-4' : 'px-0 w-14'}
                 onClick={async () => { if (!sure) return setSure(true); await places.remove(p.place.id); p.onClose() }}><Trash2 />{sure && 'Delete'}</Button>
-              <a href={directionsUrl(spot)} target="_blank" rel="noreferrer" aria-label="Directions" className={cn(buttonVariants({ variant: 'outline', size: 'xl' }), 'w-14 px-0')}><Navigation /></a>
+              <Button variant="outline" size="xl" aria-label="Ride here" className="w-14 px-0" onClick={go}><Navigation /></Button>
             </>}
             <Button size="xl" className="w-full" onClick={save}>{p.mode === 'new' ? 'Save pin' : 'Save'}</Button>
           </div>

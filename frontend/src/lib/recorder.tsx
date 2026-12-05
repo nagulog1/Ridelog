@@ -5,6 +5,7 @@ import { Recorder, simulate, type Ride } from './ride';
 import { rides } from './store';
 import { SpeedLimits, alertPrefs, unlockSound, warn, type Limit } from './speedlimit';
 import { isNativeApp, watchFixes } from './native';
+import { onFix as navFix, rideEnded, simulateAlong, type Route } from './nav';
 
 export type LiveState = {
   demo: boolean; rec: Recorder; now: number; status: string; motion: string; warn: string | null; gotFix: boolean; tick: number;
@@ -14,7 +15,8 @@ export type LiveState = {
 type Ctx = {
   live: LiveState | null;
   startReal: () => void;
-  startDemo: () => void;
+  /** a demo ride; with a route it drives along it at 4× speed so turn-by-turn can be tried anywhere */
+  startDemo: (along?: Route) => void;
   stop: () => Promise<Ride | null>;
   skip: () => void;
 };
@@ -75,7 +77,7 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
     a.stopGps = watchFixes(f => {
       if (ref.current !== a) return;
       if (!a.st.gotFix) { a.st.gotFix = true; a.st.rec.t0 = Math.min(a.st.rec.t0, f.t) }
-      if (a.st.rec.fix(f)) checkLimit(a, f.t);
+      if (a.st.rec.fix(f)) { checkLimit(a, f.t); navFix(f) }
       patch({ status: `Recording, GPS accurate to ${Math.round(f.acc)} m`, now: Date.now(), warn: a.st.warn?.startsWith('Location is') ? null : a.st.warn });
     }, err => {
       if (ref.current !== a) return;
@@ -93,17 +95,19 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
     clearInterval(a.timer); a.stopGps?.();
     if (a.motion) window.removeEventListener('devicemotion', a.motion);
     try { a.wake?.release() } catch { /* ignore */ }
-    setLive(null);
+    setLive(null); rideEnded();
     const st = a.st;
     if (st.rec.pts.length < 2) { onFinished(null, 'That ride had no GPS points, so nothing was saved.'); return null }
     const r = st.rec.finish(st.demo ? st.now : Date.now(), { name: st.demo ? 'Demo ride' : 'Ride', demo: st.demo });
     await rides.add(r); onFinished(r); return r;
   }, [onFinished]);
 
-  const startDemo = useCallback(() => {
+  const startDemo = useCallback((along?: Route) => {
     if (ref.current) return;
-    const t0 = Date.now(), sm = simulate((t0 % 100000) + 11, t0), a = begin(true);
+    const t0 = Date.now(), a = begin(true);
+    const sm = along ? { fixes: simulateAlong(along, t0), motion: [] as { t: number; mag: number }[] } : simulate((t0 % 100000) + 11, t0);
     a.st.rec = new Recorder(t0); a.st.now = t0;
+    if (along) a.st.status = 'Demo ride along your route, at 4 times speed';
     let fi = 0, mi = 0;
     const tick = (n: number) => {
       if (ref.current !== a) return;
@@ -111,11 +115,12 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
       for (let k = 0; k < n && fi < sm.fixes.length; k++) {
         const f = sm.fixes[fi++];
         while (mi < sm.motion.length && sm.motion[mi].t <= f.t) { a.st.rec.motion(sm.motion[mi].t, sm.motion[mi].mag); mi++ }
-        if (a.st.rec.fix(f)) checkLimit(a, f.t); a.st.now = f.t;
+        if (a.st.rec.fix(f)) { checkLimit(a, f.t); if (along && n < 100) navFix(f) }
+        a.st.now = f.t;
       }
       bump(); if (fi >= sm.fixes.length) finish();
     };
-    a.timer = window.setInterval(() => tick(3), 100);
+    a.timer = along ? window.setInterval(() => tick(1), 250) : window.setInterval(() => tick(3), 100);
     a.skip = () => tick(1e9);
   }, [finish]);
 

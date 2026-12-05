@@ -16,13 +16,13 @@ const DARK = import.meta.env.VITE_MAP_STYLE_DARK || 'https://basemaps.cartocdn.c
 const isDark = isDarkTheme; // follows the app's light/dark switch; maps rebuild when it changes
 
 // Resolve a CSS colour (tokens can be color-mix(), which MapLibre can't parse) to plain rgb() by painting one pixel.
-function cssColor(v: string) {
+export function cssColor(v: string) {
   const p = document.createElement('i'); p.style.color = v; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove();
   if (c.startsWith('rgb')) return c;
   const cx = document.createElement('canvas').getContext('2d'); if (!cx) return c;
   cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b] = cx.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`;
 }
-function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom = 13) {
+export function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom = 13) {
   const map = new maplibregl.Map({ container: el, style: isDark() ? DARK : LIGHT, center, zoom, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // Keep the map credit folded into its (i) button so it never sits on top of the legend; tap it to read.
@@ -39,9 +39,21 @@ function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom 
   });
   return map;
 }
-function el(cls: string, text?: string | number) { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = String(text); return d }
+export function el(cls: string, text?: string | number) { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = String(text); return d }
 const pin = (n: number) => el('pin', n);
-const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) f(); else map.once('style.load', f) };
+
+/** Press and hold on the map (or right-click on a computer) to pick a spot. Moving the finger cancels it. */
+export function onLongPress(map: MLMap, cb: (lat: number, lng: number) => void) {
+  let timer = 0, x = 0, y = 0, firedAt = 0;
+  const box = map.getCanvasContainer();
+  const clear = () => { clearTimeout(timer); timer = 0 };
+  const fire = (px: number, py: number) => { firedAt = Date.now(); const r = box.getBoundingClientRect(); const ll = map.unproject([px - r.left, py - r.top]); try { navigator.vibrate?.(30) } catch { /* none */ } cb(ll.lat, ll.lng) };
+  box.addEventListener('touchstart', e => { if (e.touches.length !== 1) return clear(); x = e.touches[0].clientX; y = e.touches[0].clientY; clear(); timer = window.setTimeout(() => fire(x, y), 550) }, { passive: true });
+  box.addEventListener('touchmove', e => { if (Math.hypot(e.touches[0].clientX - x, e.touches[0].clientY - y) > 10) clear() }, { passive: true });
+  box.addEventListener('touchend', clear); box.addEventListener('touchcancel', clear);
+  map.on('contextmenu', e => { if (Date.now() - firedAt > 800) { firedAt = Date.now(); cb(e.lngLat.lat, e.lngLat.lng) } });
+}
+export const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) f(); else map.once('style.load', f) };
 
 /** The map shown while riding: the track grows, the blue dot follows you, brake pins drop in. */
 export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: { lat: number; lng: number }[]; brakes: { lat: number; lng: number }[]; className?: string; bottom?: number }) {
@@ -83,10 +95,11 @@ export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: {
 const band = (k: number, max: number) => { if (!max) return 1; const f = k / Math.max(max, 1); return f < .4 ? 0 : f < .75 ? 1 : 2 };
 
 /** The finished ride: route coloured by speed, start and finish flags, numbered brake pins. */
-export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }: { ride: Ride; className?: string; ghost?: [number, number] | null; focus?: { lat: number; lng: number; n: number } | null; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
+export function RideMap({ ride, ghost, focus, padding = 32, className = 'map', onPick }: { ride: Ride; className?: string; onPick?: (lat: number, lng: number) => void; ghost?: [number, number] | null; focus?: { lat: number; lng: number; n: number } | null; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const st = useRef<{ map: MLMap; ghost?: Marker } | null>(null);
+  const pickRef = useRef(onPick); pickRef.current = onPick;
   useEffect(() => {
     const pts = ride.pts ?? outline(ride).map(([a, b]) => [a, b, 0, ride.avg] as [number, number, number, number]); if (pts.length < 2) return;
     let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
@@ -94,6 +107,7 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
     const map = makeMap(box.current!, [(w + e) / 2, (s + n) / 2]);
     map.fitBounds([[w, s], [e, n]], { padding, duration: 0 });
     st.current = { map };
+    if (onPick) onLongPress(map, (a, b) => pickRef.current?.(a, b));
     // split the track into runs of the same speed band so each run gets its own colour
     const feats: any[] = []; let run: number[][] = [], cur = -1;
     // colour by a ~10 s rolling average, so GPS jitter doesn't chop the line into dashes
@@ -160,20 +174,6 @@ function placeEl(p: MapPlace, onTap?: (id: string) => void) {
   return d;
 }
 
-/** Long-press (touch) or right-click (mouse) on the map gives a spot. A drag or pinch cancels it. */
-function onLongPress(map: MLMap, cb: (ll: { lat: number; lng: number }) => void) {
-  let t: number | null = null, start: { x: number; y: number } | null = null;
-  const cancel = () => { if (t) clearTimeout(t); t = null; start = null };
-  map.on('touchstart', (e: any) => {
-    cancel(); if (e.originalEvent.touches.length !== 1) return;
-    start = { x: e.point.x, y: e.point.y }; const ll = e.lngLat;
-    t = window.setTimeout(() => { t = null; try { navigator.vibrate?.(30) } catch { /* none */ } cb({ lat: ll.lat, lng: ll.lng }) }, 550);
-  });
-  map.on('touchmove', (e: any) => { if (start && Math.hypot(e.point.x - start.x, e.point.y - start.y) > 10) cancel() });
-  map.on('touchend', cancel); map.on('touchcancel', cancel); map.on('movestart', (e: any) => { if (e.originalEvent) cancel() });
-  map.on('contextmenu', (e: any) => { if (!('ontouchstart' in window) || e.originalEvent?.pointerType === 'mouse') cb({ lat: e.lngLat.lat, lng: e.lngLat.lng }) });
-}
-
 /**
  * Map of pinned places. Long-press anywhere to drop a new pin; tap a pin to open it.
  * Fits all pins on first load; `focus` flies to one; `me` shows where you are.
@@ -193,7 +193,7 @@ export function PlacesMap({ places, focus, me, draft, onPick, onSelect, classNam
     const s = { map, markers: [], fitted: false, touched: false }; st.current = s;
     // Until the rider pans or zooms, keep every pin in view as friends' pins arrive.
     map.on('movestart', (e: any) => { if (e.originalEvent) s.touched = true });
-    onLongPress(map, ll => cb.current.onPick?.(ll));
+    onLongPress(map, (lat, lng) => cb.current.onPick?.({ lat, lng }));
     return () => { map.remove(); st.current = null };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is built once per theme; pins update below
   }, [theme]);

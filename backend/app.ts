@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { auth } from './auth.js';
 import { db, schema } from './db/client.js';
 import { limit } from './limit.js';
+import nav from './nav.js';
 
 type Vars = { userId: string };
 const app = new Hono<{ Variables: Vars }>().basePath('/api');
@@ -20,6 +21,9 @@ app.use('*', async (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : 
 // (any length of name, any image URL). The app never calls it, so close it.
 app.post('/auth/update-user', (c) => c.json({ error: 'Edit your profile from the Profile page.' }, 404));
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
+
+// Place search and turn-by-turn routes (backend/nav.ts). Works signed out too, rate limited per IP.
+app.route('/nav', nav);
 
 /* Weather at ride time, looked up by the app from Open-Meteo. Plain numbers only, so nothing else can ride along. */
 const weatherIn = z.object({

@@ -100,5 +100,3 @@ export function hereNow(): Promise<{ lat: number; lng: number; acc: number }> {
   });
 }
 
-/** Opens turn-by-turn directions to a spot in the phone's maps app. */
-export const directionsUrl = (p: { lat: number; lng: number }) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
