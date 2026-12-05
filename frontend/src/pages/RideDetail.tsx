@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, GitCompareArrows, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, GitCompareArrows, Pencil, Share2, Trash2 } from 'lucide-react';
 import { rides, useRides } from '../lib/store';
 import { clock, du, dur, headline, km, kmh, per10, su, when, type Ride } from '../lib/ride';
 import { RideMap } from '../components/maps';
@@ -11,6 +11,8 @@ import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 import { Splits, BestEfforts } from '../components/insights';
 import { KudosOnMyRide } from '../components/social';
+import { ShareSheet } from '../components/ShareSheet';
+import { WeatherRow } from '../components/WeatherRow';
 
 export default function RideDetail() {
   const { id = '' } = useParams();
@@ -24,7 +26,11 @@ export default function RideDetail() {
   const [name, setName] = useState(r?.name ?? '');
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [askedWeather, setAskedWeather] = useState(false);
   useEffect(() => { setName(r?.name ?? ''); setGhost(null); setConfirmDel(false); setEditing(false) }, [id]);
+  // rides recorded before weather was saved get it looked up once, the first time they're opened
+  useEffect(() => { if (r && !r.weather) { setAskedWeather(true); rides.weather(r.id).finally(() => setAskedWeather(false)) } }, [id]);
   useEffect(() => {
     if (!r) return; if (r.pts) { setFull(r); return }
     setFull(undefined); setLoadErr(null);
@@ -44,6 +50,7 @@ export default function RideDetail() {
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r2" />Cruising</span>
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r3" />Fastest</span>
         </div>
+        <Button className="absolute right-3 bottom-3 rounded-full shadow-float" onClick={() => setSharing(true)}><Share2 />Share</Button>
       </div>
 
       <div className="grid content-start gap-5 px-4 py-5 md:overflow-y-auto md:px-6 md:py-8">
@@ -68,6 +75,8 @@ export default function RideDetail() {
           <Stat n={kmh(view.max)} unit={su()} label="Top speed" />
           <Stat n={per10(view).toFixed(1)} label={`Brakes per 10 ${du()}`} />
         </Card>
+
+        <WeatherRow w={r.weather} loading={askedWeather} />
 
         {full && <Card className="p-4">
           <div className="mb-2 flex items-baseline justify-between gap-2"><h2 className="font-semibold">Speed</h2><span className="text-xs text-muted-foreground">Drag to follow the ride on the map</span></div>
@@ -98,6 +107,7 @@ export default function RideDetail() {
                 <Button variant="ghost" size="sm" onClick={() => setConfirmDel(false)}>Keep it</Button></div>}
         </div>
       </div>
+      {sharing && <ShareSheet ride={{ ...view, weather: r.weather }} onClose={() => setSharing(false)} />}
     </div>
   );
 }

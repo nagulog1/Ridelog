@@ -1,11 +1,14 @@
 /* Ride storage: always saved on the device first, then synced to the rider's account when signed in. */
 import { useSyncExternalStore } from 'react';
 import { simRide, type Ride } from './ride';
+import { lookupWeather } from './weather';
 
 type User = { id: string; name: string; email: string } | null;
 type State = { rides: Ride[]; user: User; syncing: boolean; error: string | null; canSave: boolean };
 
 const KEY = 'ridelog.v2.rides', OLD_KEY = 'ridelog.rides.v1', SEEDED = 'ridelog.rides.v1.seeded';
+/** Rides whose weather lookup already ran this session, so a failure isn't retried on every render. */
+const weatherTried = new Set<string>();
 let state: State = { rides: [], user: null, syncing: false, error: null, canSave: true };
 const subs = new Set<() => void>();
 const emit = () => { state = { ...state }; subs.forEach(f => f()) };
@@ -56,7 +59,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
   return body as T;
 }
-const wire = (r: Ride) => ({ id: r.id, name: r.name, start: Math.round(r.start), end: Math.round(r.end), dist: r.dist, moving: r.moving, elapsed: r.elapsed, max: r.max, avg: r.avg, pts: r.pts, brakes: r.brakes, demo: !!r.demo });
+const wire = (r: Ride) => ({ id: r.id, name: r.name, start: Math.round(r.start), end: Math.round(r.end), dist: r.dist, moving: r.moving, elapsed: r.elapsed, max: r.max, avg: r.avg, pts: r.pts, brakes: r.brakes, demo: !!r.demo, ...(r.weather ? { weather: r.weather } : {}) });
 
 /** Splits rides into JSON bodies of at most ~3 MB and 200 rides (the server's limit) each. */
 function batches(list: ReturnType<typeof wire>[], maxBytes = 3_000_000, maxRides = 200): string[] {
@@ -111,7 +114,7 @@ export const rides = {
     const { rides: server } = await api<{ rides: Ride[] }>('/rides');
     const byId = new Map(state.rides.map(r => [r.id, r]));
     const serverIds = new Set(server.map(r => r.id));
-    for (const s of server) { const local = byId.get(s.id); byId.set(s.id, { ...s, pts: local?.pts, owner: uid, synced: true }) }
+    for (const s of server) { const local = byId.get(s.id); byId.set(s.id, { ...s, pts: local?.pts, weather: s.weather ?? local?.weather, owner: uid, synced: true }) }
     // rides recorded while offline: upload now
     for (const r of byId.values()) if (r.owner === uid && !serverIds.has(r.id) && r.synced === false) { try { await push(r) } catch { /* retry next time */ } }
     // rides deleted on another device
@@ -123,6 +126,19 @@ export const rides = {
     r.owner = state.user?.id; r.synced = false;
     state.rides = [r, ...state.rides]; writeLocal();
     try { await push(r); writeLocal() } catch (e: any) { set({ error: 'Saved on this phone. It will upload when you’re back online.' }) }
+    rides.weather(r.id);
+  },
+
+  /** Look up the weather at ride time once, keep it with the ride, and sync it. Quietly does nothing offline. */
+  async weather(id: string) {
+    const r = state.rides.find(x => x.id === id);
+    if (!r || r.weather || weatherTried.has(id)) return;
+    weatherTried.add(id);
+    const w = await lookupWeather(r).catch(() => null); if (!w) return;
+    const cur = state.rides.find(x => x.id === id); if (!cur) return;
+    cur.weather = w; writeLocal();
+    if (!state.user || !cur.owner || cur.sample) return;
+    try { if (cur.synced) await api(`/rides/${id}`, { method: 'PATCH', body: JSON.stringify({ weather: w }) }); else { await push(cur); writeLocal() } } catch { /* the next full upload carries it */ }
   },
 
   async rename(id: string, name: string) {

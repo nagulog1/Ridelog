@@ -3,6 +3,8 @@ import demoRoutes from './demo-routes.json';
 
 export type Point = [lat: number, lng: number, s: number, kmh: number];
 export type Brake = { lat: number; lng: number; s: number; from: number; to: number; g: number; jolt: boolean };
+/** Weather at ride time (Open-Meteo): °C, km/h, mm, WMO code, wind from-direction in degrees. */
+export type Weather = { t: number; feels?: number | null; code: number; wind: number; gust?: number | null; dir: number; rain: number; day: boolean };
 export type Ride = {
   id: string; name: string; start: number; end: number;
   dist: number; moving: number; elapsed: number; max: number; avg: number;
@@ -12,6 +14,7 @@ export type Ride = {
   synced?: boolean; owner?: string;
   /** from the server: kudos other riders gave this ride */
   kudos?: number;
+  weather?: Weather | null;
 };
 export type Fix = { lat: number; lng: number; t: number; speed: number | null; acc: number | null };
 

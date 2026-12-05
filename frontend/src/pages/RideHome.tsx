@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
+import { setAlertPrefs, useAlertPrefs } from '../lib/speedlimit';
+import { SpeedAlertSettings } from '../components/SpeedAlertSettings';
 import { inFrame, useRecorder } from '../lib/recorder';
 import { useRides } from '../lib/store';
 import { clock, du, dur, km, kmh, plural, su, when } from '../lib/ride';
@@ -26,7 +28,7 @@ export default function RideHome() {
     <div className="ride-screen absolute inset-0">
       {live ? <LiveMap pts={live.rec.pts} brakes={live.rec.brakes} bottom={h} /> : <IdleMap bottom={h} />}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 md:inset-x-auto md:left-6 md:bottom-6 md:w-[400px] md:p-0">
-        <div ref={card} className="pointer-events-auto rounded-3xl border bg-card p-4 shadow-float">
+        <div ref={card} className={cn('pointer-events-auto rounded-3xl border bg-card p-4 shadow-float transition-colors', live?.over && 'border-primary')}>
           {live ? <LiveCard /> : <IdleCard />}
         </div>
       </div>
@@ -69,6 +71,7 @@ function IdleCard() {
         <Button variant="ghost" size="sm" className="-ml-2" onClick={startDemo}>Try a demo ride</Button>
         <SyncNote compact />
       </div>
+      <SpeedAlertSettings compact />
     </div>
   );
 }
@@ -92,17 +95,29 @@ function WeekGoal() {
 
 function LiveCard() {
   const { live, skip, stop } = useRecorder();
-  const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1];
+  const prefs = useAlertPrefs();
+  const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1], lim = st.limit;
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo ride at 30× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span></span>
-        <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
+        <span className="flex items-center gap-1">
+          {prefs.on && <button className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-pressed={!prefs.sound}
+            aria-label={prefs.sound ? 'Mute speed limit beeps' : 'Turn speed limit beeps back on'} onClick={() => setAlertPrefs({ sound: !prefs.sound })}>
+            {prefs.sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>}
+          <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
+        </span>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <div className="num text-7xl leading-none font-semibold tracking-tighter" aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">{su()}</span></div>
-        <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} {su()}</div></div>
+        <div className={cn('num text-7xl leading-none font-semibold tracking-tighter transition-colors', st.over && 'text-primary')} aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">{su()}</span></div>
+        <div className="flex items-end gap-4">
+          <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} {su()}</div></div>
+          {lim && <LimitSign kmhLimit={lim.kmh} over={st.over} />}
+        </div>
       </div>
+      {st.over && lim
+        ? <p role="alert" className="-mt-1 text-sm font-medium text-primary">Over the {kmh(lim.kmh)} {su()} limit{lim.source === 'yours' ? ' you set' : lim.road ? ` on ${lim.road}` : ''}. Ease off.</p>
+        : lim && <p className="-mt-1 truncate text-xs text-muted-foreground">{lim.source === 'road' ? `Limit ${kmh(lim.kmh)} ${su()}${lim.road ? ` on ${lim.road}` : ''}, from OpenStreetMap` : `No posted limit found, using your ${kmh(lim.kmh)} ${su()}`}</p>}
       <div className="grid grid-cols-3 divide-x rounded-2xl bg-muted py-3 [&>*]:px-3">
         <Stat n={km(rec.dist)} unit={du()} label="Distance" />
         <Stat n={kmh(rec.avg)} unit={su()} label="Average" />
@@ -114,6 +129,15 @@ function LiveCard() {
         ? <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="lg" onClick={skip}><FastForward />Skip to end</Button><Button size="lg" onClick={() => stop()}><Square className="fill-current" />Stop demo</Button></div>
         : <HoldToStop onStop={() => stop()} />}
     </div>
+  );
+}
+
+/** A round limit sign in RideLog's colours: white ring normally, solid lime with a pulse when you're over. */
+function LimitSign({ kmhLimit, over }: { kmhLimit: number; over: boolean }) {
+  return (
+    <div className={cn('limit-sign num grid size-16 shrink-0 place-items-center rounded-full border-[5px] text-2xl font-semibold tracking-tighter transition-colors',
+      over ? 'over border-primary bg-primary text-primary-foreground' : 'border-foreground bg-background text-foreground')}
+      role="img" aria-label={`Speed limit ${kmh(kmhLimit)} ${su()}`}>{kmh(kmhLimit)}</div>
   );
 }
 

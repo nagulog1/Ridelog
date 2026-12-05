@@ -21,6 +21,12 @@ app.use('*', async (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : 
 app.post('/auth/update-user', (c) => c.json({ error: 'Edit your profile from the Profile page.' }, 404));
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
 
+/* Weather at ride time, looked up by the app from Open-Meteo. Plain numbers only, so nothing else can ride along. */
+const weatherIn = z.object({
+  t: z.number().min(-90).max(70), feels: z.number().min(-110).max(90).nullish(), code: z.number().int().min(0).max(99),
+  wind: z.number().min(0).max(400), gust: z.number().min(0).max(500).nullish(), dir: z.number().min(0).max(360),
+  rain: z.number().min(0).max(500), day: z.boolean(),
+}).strict();
 const point = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 const rideIn = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{4,64}$/),
@@ -35,6 +41,7 @@ const rideIn = z.object({
   pts: z.array(point).min(2).max(100_000),
   brakes: z.array(z.object({ lat: z.number(), lng: z.number(), s: z.number(), from: z.number(), to: z.number(), g: z.number(), jolt: z.boolean() })).max(2000),
   demo: z.boolean().optional(),
+  weather: weatherIn.nullish(),
 });
 type RideIn = z.infer<typeof rideIn>;
 
@@ -51,12 +58,13 @@ export function preview(pts: [number, number, number, number][], n = 80): [numbe
 const toRow = (r: RideIn, userId: string) => ({
   id: r.id, userId, name: r.name, startedAt: new Date(r.start), endedAt: new Date(r.end),
   distanceM: r.dist, movingS: r.moving, elapsedS: r.elapsed, maxKmh: r.max, avgKmh: r.avg,
-  points: r.pts, pointCount: r.pts.length, preview: preview(r.pts), brakes: r.brakes, demo: !!r.demo, updatedAt: new Date(),
+  points: r.pts, pointCount: r.pts.length, preview: preview(r.pts), brakes: r.brakes, demo: !!r.demo, weather: r.weather ?? null, updatedAt: new Date(),
 });
 type Row = typeof schema.ride.$inferSelect;
 const toSummary = (r: Omit<Row, 'points' | 'pointCount'>) => ({
   id: r.id, name: r.name, start: r.startedAt.getTime(), end: r.endedAt.getTime(), dist: r.distanceM,
   moving: r.movingS, elapsed: r.elapsedS, max: r.maxKmh, avg: r.avgKmh, preview: r.preview, brakes: r.brakes, demo: r.demo,
+  ...(r.weather ? { weather: r.weather } : {}),
 });
 
 // Everything below needs a signed-in rider.
@@ -82,7 +90,7 @@ const kudosCount = sql<number>`(select count(*)::int from ${schema.kudos} where 
 const summaryCols = {
   id: ride.id, userId: ride.userId, name: ride.name, startedAt: ride.startedAt, endedAt: ride.endedAt, distanceM: ride.distanceM,
   movingS: ride.movingS, elapsedS: ride.elapsedS, maxKmh: ride.maxKmh, avgKmh: ride.avgKmh, preview: ride.preview, brakes: ride.brakes,
-  demo: ride.demo, createdAt: ride.createdAt, updatedAt: ride.updatedAt,
+  demo: ride.demo, weather: ride.weather, createdAt: ride.createdAt, updatedAt: ride.updatedAt,
 };
 
 app.get('/rides', async (c) => {
@@ -118,8 +126,11 @@ async function upsert(rows: RideIn[], userId: string) {
   }
   for (const r of ok) {
     const v = toRow(r, userId);
+    // A re-upload without weather (it's looked up after the ride) keeps the weather already saved.
+    const set: Partial<typeof v> = { ...v, userId: undefined };
+    if (!r.weather) delete set.weather;
     // setWhere: even if a race slips past the check above, a conflicting row owned by someone else is never touched.
-    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: { ...v, userId: undefined } as any, setWhere: eq(ride.userId, userId) });
+    await db.insert(ride).values(v).onConflictDoUpdate({ target: ride.id, set: set as any, setWhere: eq(ride.userId, userId) });
   }
   return { saved: ok.map((r) => r.id), rejected: [...foreign] };
 }
@@ -143,9 +154,10 @@ app.post('/rides/import', async (c) => {
 });
 
 app.patch('/rides/:id', async (c) => {
-  const body = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(await c.req.json().catch(() => null));
+  const body = z.object({ name: z.string().trim().min(1).max(60).optional(), weather: weatherIn.optional() })
+    .refine((b) => b.name !== undefined || b.weather !== undefined).safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'Give the ride a name of 1 to 60 characters.' }, 400);
-  const r = await db.update(ride).set({ name: body.data.name, updatedAt: new Date() })
+  const r = await db.update(ride).set({ ...body.data, updatedAt: new Date() })
     .where(and(eq(ride.id, c.req.param('id')), eq(ride.userId, c.get('userId')))).returning({ id: ride.id });
   if (!r.length) return c.json({ error: 'Ride not found.' }, 404);
   return c.json({ ok: true });

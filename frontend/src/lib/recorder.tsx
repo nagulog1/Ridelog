@@ -3,9 +3,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Recorder, simulate, type Ride } from './ride';
 import { rides } from './store';
+import { SpeedLimits, alertPrefs, unlockSound, warn, type Limit } from './speedlimit';
 
 export type LiveState = {
   demo: boolean; rec: Recorder; now: number; status: string; motion: string; warn: string | null; gotFix: boolean; tick: number;
+  /** the limit where the rider is now, and whether they've been over it for a moment */
+  limit: Limit; over: boolean;
 };
 type Ctx = {
   live: LiveState | null;
@@ -21,9 +24,22 @@ export const inFrame = (() => { try { return window.self !== window.top } catch 
 
 export function RecorderProvider({ children, onFinished }: { children: ReactNode; onFinished: (r: Ride | null, why?: string) => void }) {
   const [live, setLive] = useState<LiveState | null>(null);
-  const ref = useRef<{ st: LiveState; watch?: number; timer?: number; wake?: WakeLockSentinel | null; skip?: () => void; motion?: (e: DeviceMotionEvent) => void } | null>(null);
+  const ref = useRef<{ st: LiveState; limits: SpeedLimits; quiet?: boolean; overSince?: number; warnedAt?: number; watch?: number; timer?: number; wake?: WakeLockSentinel | null; skip?: () => void; motion?: (e: DeviceMotionEvent) => void } | null>(null);
   const bump = () => { const a = ref.current; if (a) { a.st = { ...a.st, tick: a.st.tick + 1 }; setLive(a.st) } };
   const patch = (p: Partial<LiveState>) => { const a = ref.current; if (a) { Object.assign(a.st, p); bump() } };
+
+  /** Speed limit check after each fix. Warns after 2 s over the limit (plus the rider's margin), then at most every 15 s. */
+  const checkLimit = (a: NonNullable<typeof ref.current>, t: number) => {
+    const p = a.st.rec.pts[a.st.rec.pts.length - 1], pr = alertPrefs();
+    if (!p || !pr.on) { a.st.limit = null; a.st.over = false; return }
+    const lim = a.limits.at(p);
+    a.st.limit = lim;
+    if (lim && p.v * 3.6 > lim.kmh + pr.margin) {
+      a.overSince ??= t;
+      a.st.over = t - a.overSince >= 2000;
+      if (a.st.over && !a.quiet && (a.warnedAt == null || t - a.warnedAt > 15000)) { warn(); a.warnedAt = t }
+    } else { a.overSince = undefined; a.st.over = false }
+  };
 
   const keepAwake = useCallback(async () => {
     const a = ref.current; if (!a || a.st.demo) return;
@@ -32,8 +48,9 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible') keepAwake() }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [keepAwake]);
 
   const begin = (demo: boolean) => {
-    const st: LiveState = { demo, rec: new Recorder(Date.now()), now: Date.now(), status: demo ? 'Demo ride, playing at 30 times speed' : 'Waiting for GPS', motion: demo ? 'Simulated' : 'Off', warn: null, gotFix: false, tick: 0 };
-    ref.current = { st }; setLive(st);
+    const st: LiveState = { demo, rec: new Recorder(Date.now()), now: Date.now(), status: demo ? 'Demo ride, playing at 30 times speed' : 'Waiting for GPS', motion: demo ? 'Simulated' : 'Off', warn: null, gotFix: false, tick: 0, limit: null, over: false };
+    unlockSound(); // still inside the Start tap
+    ref.current = { st, limits: new SpeedLimits(() => bump()) }; setLive(st);
     return ref.current;
   };
 
@@ -57,7 +74,7 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
     a.watch = navigator.geolocation.watchPosition(pos => {
       if (ref.current !== a) return; const c = pos.coords;
       if (!a.st.gotFix) { a.st.gotFix = true; a.st.rec.t0 = Math.min(a.st.rec.t0, pos.timestamp) }
-      a.st.rec.fix({ lat: c.latitude, lng: c.longitude, t: pos.timestamp, speed: c.speed, acc: c.accuracy });
+      if (a.st.rec.fix({ lat: c.latitude, lng: c.longitude, t: pos.timestamp, speed: c.speed, acc: c.accuracy })) checkLimit(a, pos.timestamp);
       patch({ status: `Recording, GPS accurate to ${Math.round(c.accuracy)} m`, now: Date.now() });
     }, err => {
       const m = err.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then start again.' : err.code === 3 ? 'Still looking for a GPS signal. Open sky helps.' : 'GPS isn’t available right now.';
@@ -86,10 +103,11 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
     let fi = 0, mi = 0;
     const tick = (n: number) => {
       if (ref.current !== a) return;
+      a.quiet = n > 100; // skipping to the end: no burst of beeps
       for (let k = 0; k < n && fi < sm.fixes.length; k++) {
         const f = sm.fixes[fi++];
         while (mi < sm.motion.length && sm.motion[mi].t <= f.t) { a.st.rec.motion(sm.motion[mi].t, sm.motion[mi].mag); mi++ }
-        a.st.rec.fix(f); a.st.now = f.t;
+        if (a.st.rec.fix(f)) checkLimit(a, f.t); a.st.now = f.t;
       }
       bump(); if (fi >= sm.fixes.length) finish();
     };

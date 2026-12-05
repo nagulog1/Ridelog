@@ -1,3 +1,4 @@
+import { SpeedAlertSettings } from '../components/SpeedAlertSettings';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Bike, Camera, Car, Check, Ellipsis, Flame, KeyRound, LoaderCircle, LogOut, MapPin, Motorbike, Scooter, Trash2, Zap } from 'lucide-react';
@@ -59,6 +60,7 @@ function ProfileView({ user: u, refresh }: { user: SessionUser; refresh: () => v
       <Riding goalKm={u.weeklyGoalKm ?? 0} />
       <Details u={u} refresh={refresh} />
       <Preferences u={u} refresh={refresh} />
+      <Section title="Speed alerts" hint="Saved on this phone."><Card className="px-4 pb-4"><SpeedAlertSettings /></Card></Section>
       <AccountSection u={u} />
     </div>
   );
