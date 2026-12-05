@@ -1,6 +1,7 @@
 /* Real-world maps on MapLibre GL with CARTO's free vector basemaps: the same engine and tiles mapcn uses, no API key.
    Swap the style URLs (VITE_MAP_STYLE_LIGHT / _DARK) for MapTiler, Stadia or your own style to change the look. */
 import { useEffect, useRef } from 'react';
+import { isDarkTheme, useTheme } from '../lib/theme';
 import * as maplibregl from 'maplibre-gl';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -12,12 +13,20 @@ import { kmh, outline, su, type Ride } from '../lib/ride';
 
 const LIGHT = import.meta.env.VITE_MAP_STYLE_LIGHT || 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const DARK = import.meta.env.VITE_MAP_STYLE_DARK || 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
-const isDark = () => true; // RideLog is a night-mode app: dark basemap everywhere
+const isDark = isDarkTheme; // follows the app's light/dark switch; maps rebuild when it changes
 
-function cssColor(v: string) { const p = document.createElement('i'); p.style.color = v; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c }
+// Resolve a CSS colour (tokens can be color-mix(), which MapLibre can't parse) to plain rgb() by painting one pixel.
+function cssColor(v: string) {
+  const p = document.createElement('i'); p.style.color = v; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove();
+  if (c.startsWith('rgb')) return c;
+  const cx = document.createElement('canvas').getContext('2d'); if (!cx) return c;
+  cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b] = cx.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`;
+}
 function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom = 13) {
   const map = new maplibregl.Map({ container: el, style: isDark() ? DARK : LIGHT, center, zoom, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  // Keep the map credit folded into its (i) button so it never sits on top of the legend; tap it to read.
+  map.once('load', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
   map.touchZoomRotate.disableRotation();
   // If the basemap can't load (offline, blocked), fall back to a plain background so the route still draws.
   let fellBack = false;
@@ -36,6 +45,7 @@ const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) f(); el
 
 /** The map shown while riding: the track grows, the blue dot follows you, brake pins drop in. */
 export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: { lat: number; lng: number }[]; brakes: { lat: number; lng: number }[]; className?: string; bottom?: number }) {
+  const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; pins: number; centered: boolean } | null>(null);
   useEffect(() => {
@@ -43,13 +53,13 @@ export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: {
     const s = { map, ready: false, pins: 0, centered: false }; st.current = s;
     onLoad(map, () => {
       map.addSource('track', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } });
-      map.addLayer({ id: 'track-casing', type: 'line', source: 'track', paint: { 'line-color': '#0b0b0a', 'line-width': 10 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      map.addLayer({ id: 'track-casing', type: 'line', source: 'track', paint: { 'line-color': cssColor('var(--casing)'), 'line-width': 10 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       map.addLayer({ id: 'track', type: 'line', source: 'track', paint: { 'line-color': cssColor('var(--r2)'), 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       s.ready = true;
     });
     return () => { map.remove(); st.current = null };
-  }, []);
-  useEffect(() => { st.current?.map.setPadding({ top: 0, left: 0, right: 0, bottom }) }, [bottom]);
+  }, [theme]);
+  useEffect(() => { st.current?.map.setPadding({ top: 0, left: 0, right: 0, bottom }) }, [bottom, theme]);
   useEffect(() => {
     const s = st.current; if (!s) return;
     const last = pts[pts.length - 1];
@@ -74,6 +84,7 @@ const band = (k: number, max: number) => { if (!max) return 1; const f = k / Mat
 
 /** The finished ride: route coloured by speed, start and finish flags, numbered brake pins. */
 export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }: { ride: Ride; className?: string; ghost?: [number, number] | null; focus?: { lat: number; lng: number; n: number } | null; padding?: number | { top: number; bottom: number; left: number; right: number } }) {
+  const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const st = useRef<{ map: MLMap; ghost?: Marker } | null>(null);
   useEffect(() => {
@@ -91,7 +102,7 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
     if (run.length > 1) feats.push({ type: 'Feature', properties: { b: cur }, geometry: { type: 'LineString', coordinates: run } });
     onLoad(map, () => {
       map.addSource('ride', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } });
-      map.addLayer({ id: 'ride-casing', type: 'line', source: 'ride', paint: { 'line-color': '#0b0b0a', 'line-width': 11, 'line-opacity': .95 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+      map.addLayer({ id: 'ride-casing', type: 'line', source: 'ride', paint: { 'line-color': cssColor('var(--casing)'), 'line-width': 11, 'line-opacity': .95 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       map.addLayer({ id: 'ride', type: 'line', source: 'ride', paint: { 'line-color': ['match', ['get', 'b'], 0, cssColor('var(--r1)'), 1, cssColor('var(--r2)'), cssColor('var(--r3)')], 'line-width': 6 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
     });
     new maplibregl.Marker({ element: el('flag') }).setLngLat([pts[0][1], pts[0][0]]).addTo(map);
@@ -103,7 +114,7 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
       new maplibregl.Marker({ element: pin(i + 1) }).setLngLat([b.lng, b.lat]).setPopup(pop).addTo(map);
     });
     return () => { map.remove(); st.current = null };
-  }, [ride]);
+  }, [ride, theme]);
   useEffect(() => {
     const s = st.current; if (!s || !ghost) return;
     const ll: LngLatLike = [ghost[1], ghost[0]];
@@ -116,6 +127,7 @@ export function RideMap({ ride, ghost, focus, padding = 32, className = 'map' }:
 
 /** Every ride drawn on one map. Lines are faint, so the streets you ride most glow brightest. */
 export function HeatMap({ rides, className = 'map' }: { rides: Ride[]; className?: string }) {
+  const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const lines = rides.map(r => outline(r)).filter(l => l.length > 1);
@@ -125,13 +137,13 @@ export function HeatMap({ rides, className = 'map' }: { rides: Ride[]; className
     const map = makeMap(box.current!, [(w + e) / 2, (s + n) / 2], 12);
     map.fitBounds([[w, s], [e, n]], { padding: 40, duration: 0 });
     const data = { type: 'FeatureCollection', features: lines.map(l => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l.map(p => [p[1], p[0]]) } })) } as any;
-    const lime = cssColor('var(--primary)');
+    const lime = cssColor('var(--heat)');
     onLoad(map, () => {
       map.addSource('heat', { type: 'geojson', data });
       map.addLayer({ id: 'heat-glow', type: 'line', source: 'heat', paint: { 'line-color': lime, 'line-opacity': .12, 'line-blur': 6, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 16, 16] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
       map.addLayer({ id: 'heat', type: 'line', source: 'heat', paint: { 'line-color': lime, 'line-opacity': .45, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 16, 3.5] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
     });
     return () => map.remove();
-  }, [rides]);
+  }, [rides, theme]);
   return <div className={className} ref={box} />;
 }

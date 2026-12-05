@@ -9,6 +9,7 @@ import type { Ride } from '../lib/ride';
 import { cn } from '../lib/utils';
 import { Button, buttonVariants } from '../components/ui/button';
 import { Logo } from '../components/Logo';
+import { ThemeToggle } from '../components/ThemeSwitch';
 
 export type ShellCtx = { notice: string | null; setNotice: (s: string | null) => void };
 
@@ -49,7 +50,7 @@ function Header({ floating }: { floating: boolean }) {
       <nav aria-label="Main" className="pointer-events-auto ml-4 hidden gap-1 rounded-xl md:flex">
         {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card shadow-float', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}</NavLink>)}
       </nav>
-      <div className="pointer-events-auto ml-auto"><Account floating={floating} /></div>
+      <div className="pointer-events-auto ml-auto flex items-center gap-2"><ThemeToggle className={floating ? 'shadow-float' : 'bg-transparent'} /><Account floating={floating} /></div>
     </header>
   );
 }

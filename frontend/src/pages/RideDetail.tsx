@@ -50,12 +50,14 @@ export default function RideDetail() {
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r2" />Cruising</span>
           <span className="flex items-center gap-1.5"><i className="h-1.5 w-4 rounded-full bg-r3" />Fastest</span>
         </div>
-        <Button className="absolute right-3 bottom-3 rounded-full shadow-float" onClick={() => setSharing(true)}><Share2 />Share</Button>
       </div>
 
       <div className="grid content-start gap-5 px-4 py-5 md:overflow-y-auto md:px-6 md:py-8">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{when(r.start)}<Tags r={r} /></div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 pt-2 text-sm text-muted-foreground">{when(r.start)}<Tags r={r} /></div>
+            <Button className="shrink-0 rounded-full" onClick={() => setSharing(true)}><Share2 />Share</Button>
+          </div>
           {editing
             ? <form className="mt-2 flex gap-2" onSubmit={e => { e.preventDefault(); const n = name.trim().slice(0, 60) || 'Ride'; setName(n); rides.rename(r.id, n); setEditing(false) }}>
                 <Input aria-label="Ride name" value={name} maxLength={60} autoFocus onChange={e => setName(e.target.value)} />
