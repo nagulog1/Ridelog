@@ -4,6 +4,7 @@ import { cardBlob, fileName, type CardFormat } from '../lib/sharecard';
 import type { Ride } from '../lib/ride';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
+import { APP_DOWNLOAD, appTooOld, nativeImage } from '../lib/native';
 
 /** Bottom sheet (dialog on wide screens) with the share card preview, a Post/Story switch, and Share / Save. */
 export function ShareSheet({ ride, onClose }: { ride: Ride; onClose: () => void }) {
@@ -26,17 +27,28 @@ export function ShareSheet({ ride, onClose }: { ride: Ride; onClose: () => void 
   }, [onClose]);
 
   const file = img ? new File([img.blob], fileName(ride, format), { type: 'image/png' }) : null;
-  const canShare = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+  // In the Android app the shell's plugin saves and shares; on the web it's Web Share and <a download>.
+  const canShare = !!file && (!!nativeImage || (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })));
 
-  const save = () => {
+  const save = async () => {
     if (!img || !file) return;
+    if (appTooOld) { setMsg('old-app'); return }
+    if (nativeImage) {
+      setBusy(true);
+      try { await nativeImage.save(img.blob, file.name); setMsg('Saved to your gallery, in Pictures/RideLog.') }
+      catch (e: any) { setMsg(`Couldn’t save the image. ${e?.message ?? ''}`.trim()) }
+      finally { setBusy(false) }
+      return;
+    }
     const a = document.createElement('a'); a.href = img.url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-    setMsg('Image saved. Post it from your photos.');
+    setMsg('Image downloaded. Post it from your photos or downloads.');
   };
   const share = async () => {
-    if (!file) return; setBusy(true); setMsg(null);
-    try { await navigator.share({ files: [file], title: ride.name }) }
-    catch (e: any) { if (e?.name !== 'AbortError') { setMsg('Sharing didn’t work here, so the image was saved instead.'); save() } }
+    if (!file || !img) return; setBusy(true); setMsg(null);
+    try {
+      if (nativeImage) await nativeImage.share(img.blob, file.name, ride.name);
+      else await navigator.share({ files: [file], title: ride.name });
+    } catch (e: any) { if (e?.name !== 'AbortError') { setBusy(false); await save() } }
     finally { setBusy(false) }
   };
 
@@ -60,12 +72,14 @@ export function ShareSheet({ ride, onClose }: { ride: Ride; onClose: () => void 
               {l} <span className="num text-muted-foreground">{r}</span>
             </button>))}
         </div>
-        {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
+        {msg === 'old-app'
+          ? <p role="status" className="text-sm text-muted-foreground">This version of the app can’t save images. <a className="text-foreground underline underline-offset-4" href={APP_DOWNLOAD} target="_blank" rel="noreferrer">Get the latest RideLog app</a>, then try again.</p>
+          : msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
         <div className={cn('grid gap-2', canShare && 'grid-cols-[auto_1fr]')}>
-          {canShare && <Button variant="outline" size="xl" aria-label="Save image" onClick={save} disabled={!img}><Download /></Button>}
+          {canShare && <Button variant="outline" size="xl" aria-label="Save image" onClick={save} disabled={!img || busy}><Download /></Button>}
           {canShare
             ? <Button size="xl" onClick={share} disabled={!img || busy}><Share2 />Share image</Button>
-            : <Button size="xl" onClick={save} disabled={!img}><Download />Save image</Button>}
+            : <Button size="xl" onClick={save} disabled={!img || busy}><Download />Save image</Button>}
         </div>
       </div>
     </div>

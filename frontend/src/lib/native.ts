@@ -46,3 +46,25 @@ if (isNativeApp && typeof document !== 'undefined') {
   sync();
   new MutationObserver(sync).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
 }
+
+/* Share cards in the app. A WebView ignores <a download> and has no Web Share, so the app's own RideLogMedia
+   plugin (android/.../MediaPlugin.java) saves the PNG to Pictures/RideLog or opens Android's share sheet.
+   An app installed before the plugin existed doesn't have it: `appTooOld` lets the page say to update. */
+type MediaPlugin = {
+  save(o: { data: string; name: string }): Promise<{ uri: string }>;
+  share(o: { data: string; name: string; title: string }): Promise<void>;
+};
+const media = isNativeApp && Capacitor.isPluginAvailable('RideLogMedia') ? registerPlugin<MediaPlugin>('RideLogMedia') : null;
+export const appTooOld = isNativeApp && !media;
+export const APP_DOWNLOAD = 'https://github.com/nagulog1/ridelog/releases/latest';
+
+const base64 = (b: Blob) => new Promise<string>((ok, bad) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1] ?? '');
+  r.onerror = () => bad(r.error);
+  r.readAsDataURL(b);
+});
+export const nativeImage = media && {
+  save: async (b: Blob, name: string) => { await media.save({ data: await base64(b), name }) },
+  share: async (b: Blob, name: string, title: string) => { await media.share({ data: await base64(b), name, title }) },
+};
