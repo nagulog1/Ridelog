@@ -88,6 +88,11 @@ GPS only works on https pages, so test real rides on the deployed site or with a
 
 Set `VITE_MAP_STYLE_DARK` to any MapLibre style URL (MapTiler, Stadia, your own). To use mapcn's React components instead, run `npx shadcn@latest add @mapcn/map` and swap them into `frontend/src/components/maps.tsx`. They wrap the same MapLibre engine.
 
+## Friends and places
+
+- **Friends** work like Instagram: send a request, the other rider accepts or declines. Only friends see your rides, your kudos button and four numbers: this week, total distance, ride count and longest ride.
+- **Places**: pin where you are, long-press the map, or tap the pin button mid-ride, then add a caption. Each place is *Only me* or *Friends*. Pins are saved on the phone first and sync to your account.
+
 ## How hard brakes are detected
 
 A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in one second) within 3 seconds, starting above 15 km/h. A softer loss of 2.0 m/s² also counts if the phone's motion sensor felt a jolt of 3.5 m/s² at the same time. Brakes within 6 seconds of each other count as one. The maths is in `frontend/src/lib/ride.ts`.
