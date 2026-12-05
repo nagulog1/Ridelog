@@ -16,8 +16,10 @@ work exactly as on the web, with nothing to republish. What the app adds:
 `.github/workflows/android.yml` builds it on GitHub whenever the app files change:
 
 - every run attaches `RideLog.apk` to the run (Actions tab, open the run, Artifacts);
-- runs on the default branch also publish it as the latest release:
-  https://github.com/nagulog1/ridelog/releases/latest
+- runs on the default branch also publish it as the latest release
+  (https://github.com/nagulog1/ridelog/releases/latest, signed-in collaborators only while the repo is private)
+  and commit it to `frontend/public/download/RideLog.apk`, so anyone can download it from
+  https://ridelog-lime.vercel.app/download/RideLog.apk (the landing page's Download for Android button).
 
 Open the release on the phone, tap `RideLog.apk`, then Install (allow installs from the browser if asked).
 APKs are signed with `android/app/sideload.keystore`, a fixed sideload-only key, so each new version installs over

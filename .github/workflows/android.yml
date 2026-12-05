@@ -1,7 +1,7 @@
 # Builds the RideLog Android app (a Capacitor shell around the live site) and publishes the APK.
 # Every push that touches the app builds it and attaches RideLog.apk to the run.
 # Pushes to the default branch also publish it as the latest GitHub release, so it can be downloaded on a phone
-# from https://github.com/nagulog1/ridelog/releases/latest
+# from https://github.com/nagulog1/ridelog/releases/latest, and copy it to the website (/download/RideLog.apk).
 name: Android app
 
 on:
@@ -69,3 +69,19 @@ jobs:
             --title "RideLog for Android 1.0.${{ github.run_number }}" \
             --notes "Open this page on your Android phone, tap RideLog.apk, then Install. If the phone asks, allow installs from your browser. Each new version installs over the old one." \
             --latest
+
+      # The landing page serves the APK from the site, because the repo (and so its releases) is private.
+      # Committing it here makes Vercel redeploy with the new build. This push uses GITHUB_TOKEN, so it doesn't
+      # start another workflow run, and the path is outside this workflow's triggers anyway.
+      - name: Publish the APK on the website
+        if: github.ref_name == github.event.repository.default_branch
+        run: |
+          git fetch origin "${{ github.ref_name }}"
+          git checkout -B site-apk "origin/${{ github.ref_name }}"
+          mkdir -p frontend/public/download
+          cp RideLog.apk frontend/public/download/RideLog.apk
+          git add frontend/public/download/RideLog.apk
+          if git diff --cached --quiet; then echo "APK unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Publish RideLog for Android 1.0.${{ github.run_number }} on the website"
+          git push origin "HEAD:${{ github.ref_name }}"
