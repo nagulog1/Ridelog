@@ -161,3 +161,67 @@ export function HeatMap({ rides, className = 'map' }: { rides: Ride[]; className
   }, [rides, theme]);
   return <div className={className} ref={box} />;
 }
+
+/* ---------- pinned places ---------- */
+export type MapPlace = { id: string; lat: number; lng: number; caption: string; friend?: string | null };
+
+/** A teardrop pin: lime for yours, white for a friend's. Anchored at its tip. */
+function placeEl(p: MapPlace, onTap?: (id: string) => void) {
+  // MapLibre positions a marker with its own transform, so the rotated pin sits inside a plain wrapper.
+  const d = el('place-wrap'); d.appendChild(el(p.friend ? 'place friend' : 'place'));
+  d.setAttribute('role', 'button'); d.setAttribute('aria-label', (p.friend ? `${p.friend}: ` : 'Your place: ') + (p.caption || 'Pinned place'));
+  if (onTap) d.addEventListener('click', e => { e.stopPropagation(); onTap(p.id) });
+  return d;
+}
+
+/**
+ * Map of pinned places. Long-press anywhere to drop a new pin; tap a pin to open it.
+ * Fits all pins on first load; `focus` flies to one; `me` shows where you are.
+ */
+export function PlacesMap({ places, focus, me, draft, onPick, onSelect, className = 'map', padding = 48 }: {
+  places: MapPlace[]; focus?: { lat: number; lng: number; k: number } | null; me?: { lat: number; lng: number } | null;
+  draft?: { lat: number; lng: number } | null; onPick?: (ll: { lat: number; lng: number }) => void; onSelect?: (id: string) => void;
+  className?: string; padding?: number | { top: number; bottom: number; left: number; right: number };
+}) {
+  const theme = useTheme();
+  const box = useRef<HTMLDivElement>(null);
+  const st = useRef<{ map: MLMap; markers: Marker[]; me?: Marker; draft?: Marker; fitted: boolean; touched: boolean } | null>(null);
+  const cb = useRef({ onPick, onSelect }); cb.current = { onPick, onSelect };
+  useEffect(() => {
+    const first = places[0] ?? me;
+    const map = makeMap(box.current!, first ? [first.lng, first.lat] : undefined, first ? 14 : 12);
+    const s = { map, markers: [], fitted: false, touched: false }; st.current = s;
+    // Until the rider pans or zooms, keep every pin in view as friends' pins arrive.
+    map.on('movestart', (e: any) => { if (e.originalEvent) s.touched = true });
+    onLongPress(map, (lat, lng) => cb.current.onPick?.({ lat, lng }));
+    return () => { map.remove(); st.current = null };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is built once per theme; pins update below
+  }, [theme]);
+  useEffect(() => {
+    const s = st.current; if (!s) return;
+    s.markers.forEach(m => m.remove());
+    s.markers = places.map(p => new maplibregl.Marker({ element: placeEl(p, id => cb.current.onSelect?.(id)), anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(s.map));
+    if (!s.touched && places.length) {
+      s.fitted = true;
+      if (places.length === 1) s.map.jumpTo({ center: [places[0].lng, places[0].lat], zoom: 15 });
+      else {
+        let w = Infinity, e = -Infinity, so = Infinity, n = -Infinity;
+        for (const p of places) { w = Math.min(w, p.lng); e = Math.max(e, p.lng); so = Math.min(so, p.lat); n = Math.max(n, p.lat) }
+        s.map.fitBounds([[w, so], [e, n]], { padding, duration: 0, maxZoom: 15 });
+      }
+    }
+  }, [places, theme]);
+  useEffect(() => {
+    const s = st.current; if (!s || !me) return;
+    if (!s.me) s.me = new maplibregl.Marker({ element: el('me') }).setLngLat([me.lng, me.lat]).addTo(s.map); else s.me.setLngLat([me.lng, me.lat]);
+    if (!s.touched && !places.length) { s.fitted = true; s.map.jumpTo({ center: [me.lng, me.lat], zoom: 15 }) }
+  }, [me?.lat, me?.lng, theme]);
+  useEffect(() => {
+    const s = st.current; if (!s) return;
+    s.draft?.remove(); s.draft = undefined;
+    if (draft) { const w = el('place-wrap'); w.appendChild(el('place draft')); s.draft = new maplibregl.Marker({ element: w, anchor: 'bottom' })
+      .setLngLat([draft.lng, draft.lat]).addTo(s.map) }
+  }, [draft?.lat, draft?.lng, theme]);
+  useEffect(() => { const s = st.current; if (s && focus) s.map.flyTo({ center: [focus.lng, focus.lat], zoom: Math.max(s.map.getZoom(), 15), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700 }) }, [focus?.k]);
+  return <div className={className} ref={box} />;
+}

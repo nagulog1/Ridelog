@@ -36,6 +36,13 @@
       "when": 1796622400000,
       "tag": "0004_weather",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796708800000,
+      "tag": "0005_friends_places",
+      "breakpoints": true
     }
   ]
 }

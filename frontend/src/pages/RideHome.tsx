@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, ChevronRight, ExternalLink, FastForward, Navigation, Play, Square, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, ExternalLink, MapPinPlus, FastForward, Navigation, Play, Square, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
 import { cancelNav, googleMapsUrl, planTo, reverse, showDist, startGuidance, useNav, type Dest } from '../lib/nav';
 import { canSpeak, setVoice, unlockVoice, useVoice } from '../lib/speak';
 import { NavMap } from '../components/NavMap';
 import { DestSearch, NavBanner, RoutePreview, arriveAt } from '../components/nav';
+import { places } from '../lib/places';
 import { setAlertPrefs, useAlertPrefs } from '../lib/speedlimit';
 import { SpeedAlertSettings } from '../components/SpeedAlertSettings';
 import { inFrame, useRecorder } from '../lib/recorder';
@@ -142,6 +143,7 @@ function LiveCard({ onWhereTo }: { onWhereTo: () => void }) {
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo ride at 30× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span></span>
         <span className="flex items-center gap-1">
+          {last && <PinSpot at={last} />}
           {prefs.on && <button className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-pressed={!prefs.sound}
             aria-label={prefs.sound ? 'Mute speed limit beeps' : 'Turn speed limit beeps back on'} onClick={() => setAlertPrefs({ sound: !prefs.sound })}>
             {prefs.sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>}
@@ -186,6 +188,7 @@ function NavLiveCard() {
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo, 4× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span><span className="num text-muted-foreground">{clock((st.now - rec.t0) / 1000)}</span></span>
         <span className="-mr-2 flex items-center">
+          {last && <PinSpot at={last} />}
           {canSpeak && <button className={iconBtn} aria-pressed={!voice} aria-label={voice ? 'Mute voice directions' : 'Turn voice directions on'} onClick={() => setVoice(!voice)}>{voice ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}</button>}
           <a className={iconBtn} href={googleMapsUrl(nav.dest)} target="_blank" rel="noopener" aria-label="Open this route in Google Maps"><ExternalLink className="size-5" /></a>
         </span>
@@ -211,6 +214,18 @@ function NavLiveCard() {
           : <HoldToStop onStop={() => stop()} />}
       </div>
     </div>
+  );
+}
+
+/** One tap drops a pin where you are now, mid-ride. The caption can wait until you've stopped (Places tab). */
+function PinSpot({ at }: { at: { lat: number; lng: number } }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 2500); return () => clearTimeout(t) }, [done]);
+  return (
+    <button className={cn('flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium transition-colors', done ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+      aria-label={done ? 'Pinned. Add a caption later in Places.' : 'Pin this spot'} onClick={() => { places.add({ lat: at.lat, lng: at.lng }); setDone(true); try { navigator.vibrate?.(30) } catch { /* none */ } }}>
+      {done ? <><Check className="size-4" />Pinned</> : <MapPinPlus className="size-4" />}
+    </button>
   );
 }
 

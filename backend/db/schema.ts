@@ -117,3 +117,25 @@ export const kudos = pgTable('kudos', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.rideId, t.userId] }), index('kudos_user_idx').on(t.userId)]);
+
+/* Friends: one row per pair. A request is 'pending' until the other rider accepts; declining deletes it.
+   Only accepted friends see each other's rides, key stats and shared places. */
+export const friendship = pgTable('friendship', {
+  requesterId: text('requester_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  addresseeId: text('addressee_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  status: text('status').$type<'pending' | 'accepted'>().notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.requesterId, t.addresseeId] }), index('friendship_addressee_idx').on(t.addresseeId)]);
+
+/* Pinned places: a spot and a caption. shared = friends can see it. */
+export const place = pgTable('place', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  lat: doublePrecision('lat').notNull(),
+  lng: doublePrecision('lng').notNull(),
+  caption: text('caption').notNull().default(''),
+  shared: boolean('shared').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('place_user_idx').on(t.userId, t.createdAt)]);

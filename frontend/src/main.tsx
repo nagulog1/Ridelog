@@ -17,12 +17,15 @@ import RideDetail from './pages/RideDetail';
 import Compare from './pages/Compare';
 import Profile from './pages/Profile';
 import Progress from './pages/Progress';
+import Friends from './pages/Friends';
+import Places from './pages/Places';
+import { places } from './lib/places';
 
 /** Keeps the ride store in step with whoever is signed in. */
 function SessionSync() {
   const { data, isPending } = useSession();
   const u = data?.user;
-  useEffect(() => { if (!isPending) rides.setUser(u ? { id: u.id, name: u.name, email: u.email } : null) }, [isPending, u?.id]);
+  useEffect(() => { if (!isPending) { rides.setUser(u ? { id: u.id, name: u.name, email: u.email } : null); places.setUser(u?.id ?? null) } }, [isPending, u?.id]);
   useEffect(() => { if (u?.units) applyUnits(u.units) }, [u?.units]);
   return null;
 }
@@ -44,6 +47,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="compare" element={<Compare />} />
           <Route path="progress" element={<Progress />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="friends" element={<Friends />} />
+          <Route path="places" element={<Places />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
