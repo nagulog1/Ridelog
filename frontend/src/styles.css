@@ -161,3 +161,24 @@
 @keyframes limit-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--amber) 55%, transparent) } 100% { box-shadow: 0 0 0 10px transparent } }
 .limit-sign.over { animation: limit-pulse 1.1s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .limit-sign.over { animation: none } }
+
+/* Landing: the trip odometer. Each digit is a strip of numerals that rolls once on load (see Odometer). */
+.odo-cell { position: relative; display: inline-block; height: 1em; width: .66em; overflow: hidden; border-radius: .14em; font-size: clamp(72px, 22vw, 168px); line-height: 1; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; text-align: center;
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--border), inset 0 .5em 0 color-mix(in srgb, var(--light) 2%, transparent); }
+.odo-cell::after { content: ''; position: absolute; inset: 50% 0 auto; height: 1px; background: color-mix(in srgb, var(--ink) 70%, transparent); }
+.odo-cell-lit { background: var(--amber); color: var(--ink); box-shadow: none; }
+.odo-strip { display: flex; flex-direction: column; transition-property: transform; transition-timing-function: cubic-bezier(.2, .7, .1, 1); }
+.odo-strip > span { height: 1em; display: block; }
+.odo-sep { font-size: clamp(72px, 22vw, 168px); line-height: 1; font-weight: 600; width: .22em; text-align: center; }
+
+/* Landing: the hero route draws itself, then the brake pins drop in. */
+.route-hero { -webkit-mask: linear-gradient(to bottom, #000 84%, transparent); mask: linear-gradient(to bottom, #000 84%, transparent); }
+.route-hero .route-path, .route-hero .route-casing { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 2s cubic-bezier(.45, 0, .2, 1); }
+.route-hero .route-path { stroke: var(--amber); stroke-width: 7; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--amber) 55%, transparent)); }
+.route-hero .route-casing { stroke: var(--ink); stroke-width: 17; }
+.route-hero .route-pin { transform: scale(0); transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.route-hero.on .route-path, .route-hero.on .route-casing { stroke-dashoffset: 0; }
+.route-hero.on .route-pin { transform: scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  .odo-strip, .route-hero .route-path, .route-hero .route-casing, .route-hero .route-pin { transition: none !important; }
+}
