@@ -28,8 +28,41 @@
   --r3: var(--light);
   --surface: #121211;
   --shadow: 0 0 0 1px color-mix(in srgb, var(--light) 9%, transparent), 0 20px 50px -12px rgb(0 0 0 / .8);
+  --casing: var(--ink);    /* the outline under route lines */
+  --accent-text: var(--amber); /* lime used as text or icon colour */
+  --heat: var(--amber);
   color-scheme: dark;
 }
+
+/* Day mode: the same three colours with the roles swapped. Paper white ground, ink text, lime stays the one
+   colour for Start, pins and brakes. Lime is too pale to read as text on white, so text accents use lime
+   mixed down with ink. */
+:root[data-theme='light'] {
+  --background: color-mix(in srgb, var(--ink) 4%, var(--light));
+  --foreground: var(--ink);
+  --card: var(--light);
+  --card-foreground: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 8%, var(--light));
+  --muted-foreground: color-mix(in srgb, var(--ink) 60%, var(--light));
+  --secondary: color-mix(in srgb, var(--ink) 9%, var(--light));
+  --secondary-foreground: var(--ink);
+  --border: color-mix(in srgb, var(--ink) 12%, transparent);
+  --input: color-mix(in srgb, var(--ink) 20%, transparent);
+  --ring: var(--ink);
+  --r1: #b9b6ae;
+  --r2: #6d6b66;
+  --r3: var(--ink);
+  --surface: color-mix(in srgb, var(--ink) 6%, var(--light));
+  --shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 16px 40px -14px rgb(11 11 10 / .28);
+  --casing: var(--light);
+  --accent-text: color-mix(in srgb, var(--amber) 42%, var(--ink));
+  --heat: var(--ink);
+  color-scheme: light;
+}
+:root[data-theme='light'] .text-primary, :root[data-theme='light'] .text-brake, :root[data-theme='light'] .text-rec { color: var(--accent-text); }
+:root[data-theme='light'] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: none; }
+:root[data-theme='light'] .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--light) 80%, transparent) !important; }
+:root[data-theme='light'] .photo-dark, :root[data-theme='light'] .photo-deep { filter: grayscale(1) contrast(1.05) brightness(1.02); }
 
 @theme inline {
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
@@ -108,8 +141,8 @@
 .photo-deep { filter: grayscale(1) contrast(1.2) brightness(.42); }
 
 /* Feed card route: drawn on dotted "map paper" so it reads as a place, without loading tiles per card. */
-.feed-map.feed-map { background-color: var(--surface); background-image: radial-gradient(color-mix(in srgb, var(--light) 10%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
-.feed-map path { stroke: var(--light); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--amber) 35%, transparent)); }
+.feed-map.feed-map { background-color: var(--surface); background-image: radial-gradient(color-mix(in srgb, var(--foreground) 10%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
+.feed-map path { stroke: var(--foreground); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--amber) 35%, transparent)); }
 /* Activity calendar cells */
 .cal-cell { width: 100%; aspect-ratio: 1; border-radius: 3px; background: var(--muted); }
 /* Kudos: a small pop when you give one. */

@@ -6,6 +6,7 @@ import { Logo } from '../components/Logo';
 import { HeroReplay } from '../components/HeroReplay';
 import { Photo, photos, type PhotoKey } from '../components/Photo';
 import { cn } from '../lib/utils';
+import { useForceDark } from '../lib/theme';
 
 const faq = [
   ['Do I need to install an app?', 'No. RideLog runs in your phone’s browser. You can add it to your home screen so it opens full screen like an app.'],
@@ -20,6 +21,7 @@ function Arc({ className }: { className?: string }) {
 }
 
 export default function Landing() {
+  useForceDark();
   const { data } = useSession();
   const primary = data ? { to: '/app', label: 'Open RideLog' } : { to: '/app?demo=1', label: 'Start a demo ride' };
   return (

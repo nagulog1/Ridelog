@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import './styles.css';
+import './lib/theme';
 import { useSession } from './lib/auth';
 import { rides } from './lib/store';
 import { applyUnits } from './lib/prefs';

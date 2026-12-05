@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Bike, Camera, Car, Check, Ellipsis, Flame, KeyRound, LoaderCircle, LogOut, MapPin, Motorbike, Scooter, Trash2, Zap } from 'lucide-react';
 import { authClient, signOut, useSession, type SessionUser } from '../lib/auth';
 import { applyUnits, useUnits } from '../lib/prefs';
+import { ThemePicker } from '../components/ThemeSwitch';
 import { rides, useRides } from '../lib/store';
 import { riderStats } from '../lib/stats';
 import { distNum, du, dur, km, kmh, per10, su, type Units } from '../lib/ride';
@@ -289,6 +290,10 @@ function Preferences({ u, refresh }: { u: SessionUser; refresh: () => void }) {
   return (
     <Section title="Preferences">
       <Card className="divide-y">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div><div className="font-medium">Appearance</div><div className="text-sm text-muted-foreground">Auto follows your phone’s setting.</div></div>
+          <ThemePicker />
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div><div className="font-medium">Units</div><div className="text-sm text-muted-foreground">For distance and speed everywhere.</div></div>
           <div role="radiogroup" aria-label="Units" className="grid grid-cols-2 rounded-xl bg-muted p-1">
