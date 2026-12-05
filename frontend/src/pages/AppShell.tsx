@@ -24,7 +24,7 @@ export default function AppShell() {
   const onRide = loc.pathname === '/app' || loc.pathname === '/app/';
   return (
     <RecorderProvider onFinished={onFinished}>
-      <div className="flex h-dvh flex-col">
+      <div className="relative flex h-dvh flex-col">
         <Header floating={onRide} />
         <main className={cn('relative flex-1', onRide ? 'overflow-hidden' : 'overflow-y-auto')}>
           <Outlet context={{ notice, setNotice } satisfies ShellCtx} />

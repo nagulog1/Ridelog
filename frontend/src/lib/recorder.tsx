@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Recorder, simulate, type Ride } from './ride';
 import { rides } from './store';
 import { SpeedLimits, alertPrefs, unlockSound, warn, type Limit } from './speedlimit';
+import { isNativeApp, watchFixes } from './native';
 
 export type LiveState = {
   demo: boolean; rec: Recorder; now: number; status: string; motion: string; warn: string | null; gotFix: boolean; tick: number;
@@ -24,7 +25,7 @@ export const inFrame = (() => { try { return window.self !== window.top } catch 
 
 export function RecorderProvider({ children, onFinished }: { children: ReactNode; onFinished: (r: Ride | null, why?: string) => void }) {
   const [live, setLive] = useState<LiveState | null>(null);
-  const ref = useRef<{ st: LiveState; limits: SpeedLimits; quiet?: boolean; overSince?: number; warnedAt?: number; watch?: number; timer?: number; wake?: WakeLockSentinel | null; skip?: () => void; motion?: (e: DeviceMotionEvent) => void } | null>(null);
+  const ref = useRef<{ st: LiveState; limits: SpeedLimits; quiet?: boolean; overSince?: number; warnedAt?: number; stopGps?: () => void; timer?: number; wake?: WakeLockSentinel | null; skip?: () => void; motion?: (e: DeviceMotionEvent) => void } | null>(null);
   const bump = () => { const a = ref.current; if (a) { a.st = { ...a.st, tick: a.st.tick + 1 }; setLive(a.st) } };
   const patch = (p: Partial<LiveState>) => { const a = ref.current; if (a) { Object.assign(a.st, p); bump() } };
 
@@ -71,22 +72,25 @@ export function RecorderProvider({ children, onFinished }: { children: ReactNode
     if (ask) ask.then(r => { if (r === 'granted') { window.addEventListener('devicemotion', a.motion!); patch({ motion: 'On' }) } else patch({ motion: 'Off', warn: 'Motion access is off, so hard brakes are detected from GPS speed only.' }) }).catch(() => patch({ motion: 'Off' }));
     else if (DME) window.addEventListener('devicemotion', a.motion);
     keepAwake();
-    a.watch = navigator.geolocation.watchPosition(pos => {
-      if (ref.current !== a) return; const c = pos.coords;
-      if (!a.st.gotFix) { a.st.gotFix = true; a.st.rec.t0 = Math.min(a.st.rec.t0, pos.timestamp) }
-      if (a.st.rec.fix({ lat: c.latitude, lng: c.longitude, t: pos.timestamp, speed: c.speed, acc: c.accuracy })) checkLimit(a, pos.timestamp);
-      patch({ status: `Recording, GPS accurate to ${Math.round(c.accuracy)} m`, now: Date.now() });
+    a.stopGps = watchFixes(f => {
+      if (ref.current !== a) return;
+      if (!a.st.gotFix) { a.st.gotFix = true; a.st.rec.t0 = Math.min(a.st.rec.t0, f.t) }
+      if (a.st.rec.fix(f)) checkLimit(a, f.t);
+      patch({ status: `Recording, GPS accurate to ${Math.round(f.acc)} m`, now: Date.now(), warn: a.st.warn?.startsWith('Location is') ? null : a.st.warn });
     }, err => {
-      const m = err.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then start again.' : err.code === 3 ? 'Still looking for a GPS signal. Open sky helps.' : 'GPS isn’t available right now.';
+      if (ref.current !== a) return;
+      const m = err === 'denied'
+        ? (isNativeApp ? 'Location is off for RideLog. Turn it on in Settings, Apps, RideLog, Permissions, then start again.' : 'Location is blocked for this site. Allow location in your browser settings, then start again.')
+        : err === 'timeout' ? 'Still looking for a GPS signal. Open sky helps.' : 'GPS isn’t available right now.';
       patch({ warn: m + (inFrame ? ' If you opened RideLog inside a preview, use the standalone link instead.' : '') });
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    });
     a.timer = window.setInterval(() => patch({ now: Date.now() }), 1000);
     setTimeout(() => { if (ref.current === a && !a.st.gotFix) patch({ warn: 'No GPS fix yet. Check that location is on and you can see the sky.' }) }, 15000);
   }, [keepAwake, onFinished]);
 
   const finish = useCallback(async (): Promise<Ride | null> => {
     const a = ref.current; if (!a) return null; ref.current = null;
-    clearInterval(a.timer); if (a.watch != null) navigator.geolocation.clearWatch(a.watch);
+    clearInterval(a.timer); a.stopGps?.();
     if (a.motion) window.removeEventListener('devicemotion', a.motion);
     try { a.wake?.release() } catch { /* ignore */ }
     setLive(null);

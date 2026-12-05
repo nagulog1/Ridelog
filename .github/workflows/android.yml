@@ -1,0 +1,72 @@
+# Builds the RideLog Android app (a Capacitor shell around the live site) and publishes the APK.
+# Every push that touches the app builds it and attaches RideLog.apk to the run.
+# Pushes to the default branch also publish it as the latest GitHub release, so it can be downloaded on a phone
+# from https://github.com/nagulog1/ridelog/releases/latest
+name: Android app
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'mobile/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Copy web shell and plugins into the Android project
+        run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk RideLog.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RideLog-apk
+          path: RideLog.apk
+
+      - name: Publish as the latest release
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-1.0.${{ github.run_number }}"
+          gh release create "$tag" RideLog.apk \
+            --target "${{ github.sha }}" \
+            --title "RideLog for Android 1.0.${{ github.run_number }}" \
+            --notes "Open this page on your Android phone, tap RideLog.apk, then Install. If the phone asks, allow installs from your browser. Each new version installs over the old one." \
+            --latest
