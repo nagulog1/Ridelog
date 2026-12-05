@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import './lib/theme';
-import './lib/native';
+import { isNativeApp } from './lib/native';
 import { useSession } from './lib/auth';
 import { rides } from './lib/store';
 import { applyUnits } from './lib/prefs';
@@ -11,6 +11,7 @@ import Landing from './pages/Landing';
 import AuthPage from './pages/AuthPage';
 import AppShell from './pages/AppShell';
 import RideHome from './pages/RideHome';
+import AppHome from './pages/AppHome';
 import Logbook from './pages/Logbook';
 import RideDetail from './pages/RideDetail';
 import Compare from './pages/Compare';
@@ -31,11 +32,13 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <SessionSync />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        {/* The installed app never shows the website's download page: "/" opens the app's own home. */}
+        <Route path="/" element={isNativeApp ? <Navigate to="/app/home" replace /> : <Landing />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/app" element={<AppShell />}>
           <Route index element={<RideHome />} />
+          <Route path="home" element={<AppHome />} />
           <Route path="rides" element={<Logbook />} />
           <Route path="rides/:id" element={<RideDetail />} />
           <Route path="compare" element={<Compare />} />
