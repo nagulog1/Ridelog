@@ -10,7 +10,7 @@ import { useForceDark } from '../lib/theme';
 
 const faq = [
   ['Do I need to install an app?', 'No. RideLog runs in your phone’s browser. You can add it to your home screen so it opens full screen like an app.'],
-  ['Does it work with the screen off?', 'Phones pause GPS for web pages when the screen locks, so RideLog keeps your screen awake while you ride. Mount the phone, or keep it in a pocket with the page open.'],
+  ['Does it work with the screen off?', 'In the Android app, yes: it keeps recording with the screen off or another app open, and shows a notification while it does. In a browser, phones pause GPS when the screen locks, so RideLog keeps your screen awake while you ride.'],
   ['What counts as a hard brake?', 'Losing about 12 km/h in one second (0.35 g) from above 15 km/h, or a softer slowdown when the phone feels a sharp jolt at the same moment.'],
   ['Who can see my rides?', 'Only you. Without an account, rides stay on your phone. With one, they back up to your account and nobody else can open them.'],
   ['Does it work for cycling and motorbikes?', 'Yes. It works for anything you ride: bike, e-scooter, motorbike or car. The speed and brake maths are the same.'],
