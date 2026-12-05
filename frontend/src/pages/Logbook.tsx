@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { GitCompareArrows, ThumbsUp, Trophy } from 'lucide-react';
-import { FollowingFeed } from '../components/social';
 import { useRides } from '../lib/store';
 import { useSession } from '../lib/auth';
 import { du, dur, km, kmh, plural, su, when, type Ride } from '../lib/ride';
@@ -21,7 +20,6 @@ export default function Logbook() {
   const s = useMemo(() => riderStats(list), [list]);
   const wins = useMemo(() => new Map(list.map(r => [r.id, achievements(r, list)])), [list]);
   const weekRides = list.filter(r => !r.demo && r.start >= s.weeks[7].start).length;
-  const [tab, setTab] = useState<'you' | 'following'>('you');
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 md:px-6 md:py-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -29,11 +27,6 @@ export default function Logbook() {
         {list.length > 1 && <Link to="/app/compare" className={buttonVariants({ variant: 'outline', size: 'sm' })}><GitCompareArrows />Compare</Link>}
       </div>
 
-      {me && <div role="tablist" aria-label="Whose rides" className="grid grid-cols-2 rounded-full border bg-card p-1 text-sm font-medium">
-        {(['you', 'following'] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn('rounded-full py-2 transition-colors', tab === t ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>{t === 'you' ? 'You' : 'Following'}</button>)}
-      </div>}
-
-      {tab === 'following' && me ? <FollowingFeed /> : <>
       {list.length > 0 && <Link to="/app/progress" className="group grid grid-cols-3 rounded-2xl border bg-card p-4 transition-colors hover:bg-muted/60">
         <WeekStat n={km(s.thisWeek)} unit={du()} label="This week" lime />
         <WeekStat n={weekRides} label={weekRides === 1 ? 'ride' : 'rides'} />
@@ -46,7 +39,6 @@ export default function Logbook() {
         <ul className="grid gap-4">{list.map(r => (
           <li key={r.id}><FeedCard r={r} wins={wins.get(r.id) ?? []} who={me ? { name: me.name || 'You', image: me.image } : null} /></li>))}
         </ul>}
-      </>}
     </div>
   );
 }

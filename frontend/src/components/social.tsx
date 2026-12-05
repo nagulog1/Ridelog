@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Search, ThumbsUp, UserPlus, Check, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ThumbsUp } from 'lucide-react';
 import { social, type FeedRide, type Rider } from '../lib/social';
 import { du, dur, km, kmh, plural, su, when } from '../lib/ride';
 import { RouteSketch } from './bits';
 import { Avatar } from './Avatar';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
 import { cn } from '../lib/utils';
 
 /** Kudos button: lime when you've given it. Optimistic, rolls back if the server says no. */
@@ -25,7 +23,7 @@ export function KudosButton({ ride, onChange }: { ride: FeedRide; onChange: (r: 
   );
 }
 
-function FriendCard({ r, onChange }: { r: FeedRide; onChange: (r: FeedRide) => void }) {
+export function FriendCard({ r, onChange }: { r: FeedRide; onChange: (r: FeedRide) => void }) {
   return (
     <article className="overflow-hidden rounded-2xl border bg-card">
       <div className="flex items-center gap-3 px-4 pt-4">
@@ -52,64 +50,6 @@ function FriendCard({ r, onChange }: { r: FeedRide; onChange: (r: FeedRide) => v
 const Cell = ({ label, n, unit }: { label: string; n: React.ReactNode; unit?: string }) => (
   <div><div className="text-xs text-muted-foreground">{label}</div><div className="text-lg font-semibold leading-tight">{n}{unit && <span className="ml-0.5 text-xs font-normal text-muted-foreground">{unit}</span>}</div></div>
 );
-
-function FollowButton({ r, onChange }: { r: Rider; onChange: (r: Rider) => void }) {
-  const [busy, setBusy] = useState(false);
-  if (!r.username) return null;
-  return <Button size="sm" variant={r.following ? 'outline' : 'default'} disabled={busy} onClick={async () => {
-    setBusy(true);
-    try { r.following ? await social.unfollow(r.username!) : await social.follow(r.username!); onChange({ ...r, following: !r.following }) } catch { /* keep as is */ }
-    finally { setBusy(false) }
-  }}>{r.following ? <><Check />Following</> : <><UserPlus />Follow</>}</Button>;
-}
-
-/** Search box for riders by @username or name. */
-function FindRiders({ onFollowChange }: { onFollowChange: () => void }) {
-  const [q, setQ] = useState(''); const [res, setRes] = useState<Rider[] | null>(null);
-  const t = useRef<number>(0);
-  useEffect(() => {
-    clearTimeout(t.current);
-    if (q.trim().length < 2) { setRes(null); return }
-    t.current = window.setTimeout(() => social.search(q).then(setRes).catch(() => setRes([])), 250);
-  }, [q]);
-  return (
-    <div className="grid gap-2">
-      <label className="relative block">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Find riders by @username or name" className="pl-9" aria-label="Find riders" />
-      </label>
-      {res && <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
-        {res.length ? res.map((r, i) => <li key={r.username ?? i} className="flex items-center gap-3 p-3">
-          <Avatar src={r.image} name={r.name} className="size-9 text-xs" />
-          <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{r.name}</div><div className="truncate text-xs text-muted-foreground">@{r.username}</div></div>
-          <FollowButton r={r} onChange={n => { setRes(res.map(x => x === r ? n : x)); onFollowChange() }} />
-        </li>) : <li className="p-4 text-sm text-muted-foreground">No riders found. They need a username, set on their Profile page.</li>}
-      </ul>}
-    </div>
-  );
-}
-
-/** The "Following" side of the Rides page: find riders, then their rides with kudos. */
-export function FollowingFeed() {
-  const [feed, setFeed] = useState<FeedRide[] | null>(null);
-  const [counts, setCounts] = useState<{ following: number; followers: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const load = () => {
-    social.feed().then(setFeed).catch(e => setErr(e.message));
-    social.me().then(setCounts).catch(() => {});
-  };
-  useEffect(load, []);
-  return (
-    <div className="grid gap-4">
-      {counts && <p className="num flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" />You follow <b className="font-semibold text-foreground">{counts.following}</b> · <b className="font-semibold text-foreground">{counts.followers}</b> follow you</p>}
-      <FindRiders onFollowChange={load} />
-      {err ? <p className="text-sm text-muted-foreground">{err}</p>
-        : !feed ? <p className="text-sm text-muted-foreground">Loading rides…</p>
-        : !feed.length ? <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Rides from riders you follow show up here. Search for a friend above to follow them.</div>
-        : <ul className="grid gap-4">{feed.map(r => <li key={r.id}><FriendCard r={r} onChange={n => setFeed(f => f!.map(x => x.id === n.id ? n : x))} /></li>)}</ul>}
-    </div>
-  );
-}
 
 /** On your own ride: who gave kudos. */
 export function KudosOnMyRide({ id, count }: { id: string; count: number }) {

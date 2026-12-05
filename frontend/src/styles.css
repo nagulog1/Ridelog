@@ -119,6 +119,13 @@
 .pin { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: var(--ink); font: 700 12px/1 var(--font-sans); border: 2.5px solid var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .3); cursor: pointer; }
 .flag { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 4px solid var(--light); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .flag.end { background: var(--light); box-shadow: 0 0 0 3px var(--ink), 0 1px 4px rgb(0 0 0 / .3); width: 12px; height: 12px; border-width: 0; }
+.place { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--amber); border: 2.5px solid var(--ink); box-shadow: -2px 3px 8px rgb(0 0 0 / .35); display: grid; place-items: center; }
+.place-wrap { padding-bottom: 6px; cursor: pointer; }
+.place::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.place.friend { background: var(--light); }
+.place.draft { animation: place-drop .35s cubic-bezier(.3, 1.6, .5, 1); box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 30%, transparent), -2px 3px 8px rgb(0 0 0 / .35); }
+@keyframes place-drop { from { translate: 0 -24px; opacity: 0 } to { translate: 0 0; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .place.draft { animation: none } }
 .ghostdot { width: 16px; height: 16px; border-radius: 50%; background: var(--light); border: 3px solid var(--ink); box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
 
 /* Hold-to-stop progress fill */

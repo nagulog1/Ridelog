@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bike, ChartColumnBig, GitCompareArrows, NotebookTabs, LogOut, UserRound } from 'lucide-react';
+import { Bike, ChartColumnBig, GitCompareArrows, MapPin, NotebookTabs, LogOut, UserRound, Users } from 'lucide-react';
+import { social, usePendingRequests } from '../lib/social';
 import { useUnits } from '../lib/prefs';
 import { Avatar } from '../components/Avatar';
 import { RecorderProvider, useRecorder } from '../lib/recorder';
@@ -38,17 +39,35 @@ export default function AppShell() {
 const tabs = [
   { to: '/app', label: 'Ride', Icon: Bike, end: true },
   { to: '/app/rides', label: 'Rides', Icon: NotebookTabs, end: false },
+  { to: '/app/places', label: 'Places', Icon: MapPin, end: true },
+  { to: '/app/friends', label: 'Friends', Icon: Users, end: true },
   { to: '/app/progress', label: 'Progress', Icon: ChartColumnBig, end: true },
-  { to: '/app/compare', label: 'Compare', Icon: GitCompareArrows, end: true },
+  // Compare stays in the top bar on wide screens; on phones it's the button on the Rides page.
+  { to: '/app/compare', label: 'Compare', Icon: GitCompareArrows, end: true, wide: true },
 ];
+
+/** Keeps the Friends badge fresh: on load, when the app comes back to the front, and once a minute. */
+function usePendingPoll() {
+  const { data } = useSession();
+  useEffect(() => {
+    if (!data) { social.setPending(0); return }
+    const f = () => { if (document.visibilityState === 'visible') social.pending().catch(() => {}) };
+    f(); const t = setInterval(f, 60000); document.addEventListener('visibilitychange', f);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f) };
+  }, [data?.user.id]);
+  return usePendingRequests();
+}
+const Badge = ({ n, className }: { n: number; className?: string }) => n > 0
+  ? <span aria-label={`${n} friend ${n === 1 ? 'request' : 'requests'}`} className={cn('num grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground ring-2 ring-card', className)}>{n > 9 ? '9+' : n}</span> : null;
 
 function Header({ floating }: { floating: boolean }) {
   const { live } = useRecorder();
+  const pending = usePendingRequests();
   return (
     <header className={cn('z-20 flex items-center gap-3 px-4 py-3 md:px-6', floating ? 'pointer-events-none absolute inset-x-0 top-0' : 'border-b bg-background')}>
       <Link to={live ? '/app' : '/'} aria-label="RideLog home" className={cn('pointer-events-auto rounded-xl', floating && 'bg-card px-3 py-2 shadow-float')}><Logo /></Link>
       <nav aria-label="Main" className="pointer-events-auto ml-4 hidden gap-1 rounded-xl md:flex">
-        {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card shadow-float', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}</NavLink>)}
+        {tabs.map(t => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn(buttonVariants({ variant: 'ghost', size: 'sm' }), floating && 'bg-card shadow-float', isActive && 'bg-muted font-semibold')}><t.Icon />{t.label}{t.to === '/app' && live && <span className="rec-dot size-2 rounded-full bg-rec" />}{t.to === '/app/friends' && <Badge n={pending} />}</NavLink>)}
       </nav>
       <div className="pointer-events-auto ml-auto flex items-center gap-2"><ThemeToggle className={floating ? 'shadow-float' : 'bg-transparent'} /><Account floating={floating} /></div>
     </header>
@@ -79,12 +98,13 @@ function Account({ floating }: { floating: boolean }) {
 /** Thumb-reach tabs on phones. Start and Stop live on the Ride screen's card, right above this bar. */
 function TabBar() {
   const { live } = useRecorder();
+  const pending = usePendingPoll();
   return (
-    <nav aria-label="Main" className="pb-safe z-20 grid grid-cols-4 border-t bg-card md:hidden">
-      {tabs.map(t => (
+    <nav aria-label="Main" className="pb-safe z-20 grid grid-cols-5 border-t bg-card md:hidden">
+      {tabs.filter(t => !t.wide).map(t => (
         <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground', isActive && 'text-foreground')}>
           {({ isActive }) => <>
-            <span className={cn('grid h-7 w-12 place-items-center rounded-full transition-colors', isActive && 'bg-muted')}><t.Icon className="size-5" /></span>
+            <span className={cn('relative grid h-7 w-12 place-items-center rounded-full transition-colors', isActive && 'bg-muted')}><t.Icon className="size-5" />{t.to === '/app/friends' && <Badge n={pending} className="absolute -top-0.5 right-1.5" />}</span>
             {t.to === '/app' && live ? <span className="flex items-center gap-1 text-rec"><span className="rec-dot size-1.5 rounded-full bg-rec" />{live.demo ? 'Demo' : 'Recording'}</span> : t.label}
           </>}
         </NavLink>
