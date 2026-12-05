@@ -46,8 +46,7 @@ export default function Landing() {
           <div className="grain -z-10" />
           <Arc className="top-[44%] -z-10 h-[900px] w-[1500px] md:top-[38%]" />
           <div className="mx-auto max-w-3xl text-center">
-            <a href="#after" className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground hover:text-foreground"><span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">New</span>Compare any two rides side by side</a>
-            <h1 className="mt-6 text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] md:text-[76px]">Every ride, mapped and written up for you</h1>
+            <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] md:text-[76px]">Every ride, mapped and written up for you</h1>
             <p className="mx-auto mt-5 max-w-[50ch] text-lg text-muted-foreground">Tap Start before you ride, hold Stop when you arrive. RideLog draws your route on a real map and pins every spot where you braked hard.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link className={cn(buttonVariants({ size: 'lg' }), 'rounded-full px-6')} to={primary.to}>{primary.label}</Link>
