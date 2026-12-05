@@ -95,10 +95,14 @@ export const ride = pgTable('ride', {
   preview: jsonb('preview').$type<[number, number][]>().notNull(),
   brakes: jsonb('brakes').$type<Brake[]>().notNull(),
   demo: boolean('demo').notNull().default(false),
+  // Weather at ride time from Open-Meteo, looked up by the app after the ride. Null until then.
+  weather: jsonb('weather').$type<RideWeather>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('ride_user_started_idx').on(t.userId, t.startedAt)]);
 
+/** °C, km/h, mm, WMO weather code, wind from-direction in degrees. */
+export type RideWeather = { t: number; feels?: number | null; code: number; wind: number; gust?: number | null; dir: number; rain: number; day: boolean };
 export type Brake = { lat: number; lng: number; s: number; from: number; to: number; g: number; jolt: boolean };
 
 /* Social: who follows whom, and kudos on rides. A follower sees the rides of riders they follow. */
