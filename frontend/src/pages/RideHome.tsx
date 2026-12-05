@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, ChevronRight, FastForward, Play, Square, TriangleAlert } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, ExternalLink, FastForward, Navigation, Play, Square, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
+import { cancelNav, googleMapsUrl, planTo, reverse, showDist, startGuidance, useNav, type Dest } from '../lib/nav';
+import { canSpeak, setVoice, unlockVoice, useVoice } from '../lib/speak';
+import { NavMap } from '../components/NavMap';
+import { DestSearch, NavBanner, RoutePreview, arriveAt } from '../components/nav';
 import { setAlertPrefs, useAlertPrefs } from '../lib/speedlimit';
 import { SpeedAlertSettings } from '../components/SpeedAlertSettings';
 import { inFrame, useRecorder } from '../lib/recorder';
@@ -15,35 +19,70 @@ import SyncNote from './SyncNote';
 import { useSession } from '../lib/auth';
 import { weekStart } from '../lib/stats';
 
-/** The Ride screen: a full-bleed map with one card under your thumb. */
+/** The Ride screen: a full-bleed map with one card under your thumb. Turn-by-turn adds a banner on top. */
 export default function RideHome() {
-  const { live } = useRecorder();
-  const card = useRef<HTMLDivElement>(null);
-  const [h, setH] = useState(0);
+  const { live, startReal, startDemo } = useRecorder();
+  const nav = useNav();
+  const [searching, setSearching] = useState(false);
+  const card = useRef<HTMLDivElement>(null), banner = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(0), [top, setTop] = useState(0);
+  const guiding = !!nav && nav.phase !== 'preview';
   useEffect(() => {
     const el = card.current; if (!el) return;
     const ro = new ResizeObserver(() => setH(window.innerWidth >= 768 ? 0 : el.offsetHeight + 12)); ro.observe(el); return () => ro.disconnect();
-  }, [!!live]);
+  }, [!!live, !!nav, searching]);
+  useEffect(() => {
+    const el = banner.current; if (!el) { setTop(nav ? 72 : 0); return }
+    const ro = new ResizeObserver(() => setTop(el.offsetHeight + 12)); ro.observe(el); return () => ro.disconnect();
+  }, [guiding, !!nav]);
+  /** Long-press on the map: name the spot if we can, and plan a route to it. */
+  const pick = async (lat: number, lng: number) => {
+    if (guiding) return;
+    setSearching(false);
+    const fallback: Dest = { name: 'Dropped pin', lat, lng };
+    planTo(fallback);
+    const p = await reverse(lat, lng);
+    if (p) planTo({ ...p, name: p.name && p.name !== 'Pinned spot' ? p.name : 'Dropped pin', lat, lng });
+  };
+  const choose = (d: Dest) => { setSearching(false); planTo(d) };
+  const start = () => { unlockVoice(); if (!live) startReal(); startGuidance(false) };
+  const demo = () => { if (!nav?.route) return; unlockVoice(); startDemo(nav.route); startGuidance(true) };
+  const last = live?.rec.pts[live.rec.pts.length - 1];
   return (
-    <div className="ride-screen absolute inset-0">
-      {live ? <LiveMap pts={live.rec.pts} brakes={live.rec.brakes} bottom={h} /> : <IdleMap bottom={h} />}
+    <div className={cn('ride-screen absolute inset-0', guiding && 'guiding')}>
+      {nav
+        ? <NavMap route={nav.route} progress={nav.progress} dest={nav.dest} active={guiding} pts={live?.rec.pts} me={last ?? null} top={top} bottom={h} onPick={pick} />
+        : live ? <LiveMap pts={live.rec.pts} brakes={live.rec.brakes} bottom={h} /> : <IdleMap bottom={h} onPick={pick} />}
+      {guiding && <div ref={banner} className="absolute inset-x-0 top-0 z-30 p-3 md:left-6 md:top-6 md:right-auto md:w-[400px] md:p-0"><NavBanner /></div>}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 md:inset-x-auto md:left-6 md:bottom-6 md:w-[400px] md:p-0">
         <div ref={card} className={cn('pointer-events-auto rounded-3xl border bg-card p-4 shadow-float transition-colors', live?.over && 'border-primary')}>
-          {live ? <LiveCard /> : <IdleCard />}
+          {nav?.phase === 'preview' ? <RoutePreview live={!!live} onStart={start} onDemo={demo} />
+            : searching ? <DestSearch onPick={choose} onClose={() => setSearching(false)} />
+            : live ? (guiding ? <NavLiveCard /> : <LiveCard onWhereTo={() => setSearching(true)} />)
+            : <IdleCard onWhereTo={() => setSearching(true)} />}
         </div>
       </div>
     </div>
   );
 }
 
-function IdleMap({ bottom }: { bottom: number }) {
+function IdleMap({ bottom, onPick }: { bottom: number; onPick: (lat: number, lng: number) => void }) {
   const { list } = useRides();
   const r = list[0];
-  if (!r) return <div className="map" />;
-  return <RideMap key={r.id + ':' + (bottom > 0)} ride={r} padding={{ top: 72, left: 32, right: 32, bottom: bottom ? bottom + 24 : 32 }} />;
+  if (!r) return <NavMap route={null} progress={null} dest={null} active={false} onPick={onPick} />;
+  return <RideMap key={r.id + ':' + (bottom > 0)} ride={r} onPick={onPick} padding={{ top: 72, left: 32, right: 32, bottom: bottom ? bottom + 24 : 32 }} />;
 }
 
-function IdleCard() {
+/** Opens the destination search: sits right above Start, so it's one thumb away. */
+function WhereTo({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex h-12 w-full items-center gap-3 rounded-2xl bg-muted px-4 text-left text-muted-foreground hover:text-foreground">
+      <Navigation className="size-4 shrink-0 text-primary" /><span className="flex-1 font-medium">Where to?</span><span className="text-xs">Turn-by-turn</span>
+    </button>
+  );
+}
+
+function IdleCard({ onWhereTo }: { onWhereTo: () => void }) {
   const { startReal, startDemo } = useRecorder();
   const { list } = useRides();
   const { notice } = useOutletContext<ShellCtx>();
@@ -66,9 +105,10 @@ function IdleCard() {
       </Link>}
       <WeekGoal />
       {(notice || env) && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{notice || env}</p>}
+      <WhereTo onClick={onWhereTo} />
       <Button size="xl" className="w-full" onClick={() => { if (Date.now() - stoppedAt > 800) startReal() }}><Play className="fill-current" />Start ride</Button>
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-2" onClick={startDemo}>Try a demo ride</Button>
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={() => startDemo()}>Try a demo ride</Button>
         <SyncNote compact />
       </div>
       <SpeedAlertSettings compact />
@@ -93,7 +133,7 @@ function WeekGoal() {
   );
 }
 
-function LiveCard() {
+function LiveCard({ onWhereTo }: { onWhereTo: () => void }) {
   const { live, skip, stop } = useRecorder();
   const prefs = useAlertPrefs();
   const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1], lim = st.limit;
@@ -105,6 +145,7 @@ function LiveCard() {
           {prefs.on && <button className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-pressed={!prefs.sound}
             aria-label={prefs.sound ? 'Mute speed limit beeps' : 'Turn speed limit beeps back on'} onClick={() => setAlertPrefs({ sound: !prefs.sound })}>
             {prefs.sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>}
+          <button className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Navigate somewhere" onClick={onWhereTo}><Navigation className="size-4" /></button>
           <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
         </span>
       </div>
@@ -132,10 +173,51 @@ function LiveCard() {
   );
 }
 
-/** A round limit sign in RideLog's colours: white ring normally, solid lime with a pulse when you're over. */
-function LimitSign({ kmhLimit, over }: { kmhLimit: number; over: boolean }) {
+/** The card while guiding: what's left and when you'll get there, your speed, and the two ways to finish. */
+function NavLiveCard() {
+  const { live, skip, stop } = useRecorder();
+  const nav = useNav()!;
+  const voice = useVoice();
+  const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1], lim = st.limit, pr = nav.progress;
+  const arrived = nav.phase === 'arrived';
+  const iconBtn = 'grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground';
   return (
-    <div className={cn('limit-sign num grid size-16 shrink-0 place-items-center rounded-full border-[5px] text-2xl font-semibold tracking-tighter transition-colors',
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo, 4× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span><span className="num text-muted-foreground">{clock((st.now - rec.t0) / 1000)}</span></span>
+        <span className="-mr-2 flex items-center">
+          {canSpeak && <button className={iconBtn} aria-pressed={!voice} aria-label={voice ? 'Mute voice directions' : 'Turn voice directions on'} onClick={() => setVoice(!voice)}>{voice ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}</button>}
+          <a className={iconBtn} href={googleMapsUrl(nav.dest)} target="_blank" rel="noopener" aria-label="Open this route in Google Maps"><ExternalLink className="size-5" /></a>
+        </span>
+      </div>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          {arrived
+            ? <div className="text-4xl leading-none font-semibold tracking-tighter text-primary">Arrived</div>
+            : <div className="num text-4xl leading-none font-semibold tracking-tighter">{pr ? dur(pr.eta) : '…'}</div>}
+          <div className="num mt-1.5 truncate text-sm text-muted-foreground">{arrived ? nav.dest.name : pr ? `${showDist(pr.remain)} · arrive ${arriveAt(pr.eta)}` : nav.dest.name}</div>
+        </div>
+        <div className="flex items-end gap-3">
+          <div className={cn('num text-4xl leading-none font-semibold tracking-tighter', st.over && 'text-primary')}>{last ? kmh(last.v * 3.6) : 0}<span className="ml-1 text-sm font-normal tracking-normal text-muted-foreground">{su()}</span></div>
+          {lim && <LimitSign kmhLimit={lim.kmh} over={st.over} small />}
+        </div>
+      </div>
+      {st.over && lim && <p role="alert" className="-mt-1 text-sm font-medium text-primary">Over the {kmh(lim.kmh)} {su()} limit. Ease off.</p>}
+      {st.warn && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{st.warn}</p>}
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <Button variant="outline" size="lg" className="h-14 rounded-2xl" onClick={cancelNav}><X />{arrived ? 'Close' : 'End route'}</Button>
+        {st.demo
+          ? <div className="grid grid-cols-[auto_1fr] gap-2"><Button variant="outline" size="lg" className="h-14 rounded-2xl" aria-label="Skip to end" onClick={skip}><FastForward /></Button><Button size="lg" className="h-14 rounded-2xl" onClick={() => stop()}><Square className="fill-current" />Stop</Button></div>
+          : <HoldToStop onStop={() => stop()} />}
+      </div>
+    </div>
+  );
+}
+
+/** A round limit sign in RideLog's colours: white ring normally, solid lime with a pulse when you're over. */
+function LimitSign({ kmhLimit, over, small }: { kmhLimit: number; over: boolean; small?: boolean }) {
+  return (
+    <div className={cn('limit-sign num grid shrink-0 place-items-center rounded-full font-semibold tracking-tighter transition-colors', small ? 'size-12 border-4 text-lg' : 'size-16 border-[5px] text-2xl',
       over ? 'over border-primary bg-primary text-primary-foreground' : 'border-foreground bg-background text-foreground')}
       role="img" aria-label={`Speed limit ${kmh(kmhLimit)} ${su()}`}>{kmh(kmhLimit)}</div>
   );
