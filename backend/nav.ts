@@ -10,7 +10,9 @@ import { limit } from './limit.js';
 
 type Vars = { userId: string };
 const nav = new Hono<{ Variables: Vars }>();
-const ORS = 'https://api.openrouteservice.org';
+// HeiGIT moved openrouteservice to api.heigit.org in 2026; the old api.openrouteservice.org host answers 410 Gone.
+const HEIGIT = process.env.ORS_API_URL?.replace(/\/$/, '') || 'https://api.heigit.org';
+const ORS = `${HEIGIT}/openrouteservice`, PELIAS = `${HEIGIT}/pelias/v1`;
 const key = () => process.env.ORS_API_KEY?.trim() || '';
 const UA = 'RideLog/2 (ride diary; https://ridelog-lime.vercel.app)';
 
@@ -57,15 +59,20 @@ nav.get('/search', async (c) => {
   const focus = fl.success && fg.success ? { lat: fl.data, lng: fg.data } : undefined;
   try {
     let places: Place[];
+    const photon = async () => {
+      const u = new URLSearchParams({ q: q.data, limit: '8' });
+      if (focus) { u.set('lat', String(focus.lat)); u.set('lon', String(focus.lng)) }
+      return ((await get(`https://photon.komoot.io/api/?${u}`)).features ?? []).map(fromPhoton);
+    };
     if (key()) {
       const u = new URLSearchParams({ api_key: key(), text: q.data, size: '8' });
       if (focus) { u.set('focus.point.lat', String(focus.lat)); u.set('focus.point.lon', String(focus.lng)) }
-      places = ((await get(`${ORS}/geocode/autocomplete?${u}`)).features ?? []).map(fromOrs);
-    } else {
-      const u = new URLSearchParams({ q: q.data, limit: '8' });
-      if (focus) { u.set('lat', String(focus.lat)); u.set('lon', String(focus.lng)) }
-      places = ((await get(`https://photon.komoot.io/api/?${u}`)).features ?? []).map(fromPhoton);
-    }
+      // Pelias autocomplete first, then its full search, then Photon, so one service hiccup doesn't break search.
+      places = await get(`${PELIAS}/autocomplete?${u}`, { authorization: key() })
+        .catch(() => get(`${PELIAS}/search?${u}`, { authorization: key() }))
+        .then(j => (j.features ?? []).map(fromOrs))
+        .catch(e => { console.error('nav search pelias', e); return photon() });
+    } else places = await photon();
     const out = places.filter((p): p is Place => !!p);
     return c.json({ places: out.slice(0, 8) }, 200, { 'cache-control': 'private, max-age=300' });
   } catch (e) {
@@ -78,9 +85,10 @@ nav.get('/reverse', async (c) => {
   const a = lat.safeParse(c.req.query('lat')), b = lng.safeParse(c.req.query('lng'));
   if (!a.success || !b.success) return c.json({ error: 'Bad position.' }, 400);
   try {
-    let p: Place | null;
-    if (key()) p = fromOrs((await get(`${ORS}/geocode/reverse?${new URLSearchParams({ api_key: key(), 'point.lat': String(a.data), 'point.lon': String(b.data), size: '1' })}`)).features?.[0]);
-    else p = fromPhoton((await get(`https://photon.komoot.io/reverse?${new URLSearchParams({ lat: String(a.data), lon: String(b.data), limit: '1' })}`)).features?.[0]);
+    let p: Place | null = null;
+    if (key()) p = await get(`${PELIAS}/reverse?${new URLSearchParams({ api_key: key(), 'point.lat': String(a.data), 'point.lon': String(b.data), size: '1' })}`, { authorization: key() })
+      .then(j => fromOrs(j.features?.[0])).catch(() => null);
+    if (!p) p = fromPhoton((await get(`https://photon.komoot.io/reverse?${new URLSearchParams({ lat: String(a.data), lon: String(b.data), limit: '1' })}`)).features?.[0]);
     return c.json({ place: p ? { ...p, lat: a.data, lng: b.data } : null }, 200, { 'cache-control': 'private, max-age=3600' });
   } catch { return c.json({ place: null }) }
 });
