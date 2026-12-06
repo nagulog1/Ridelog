@@ -325,6 +325,11 @@ function AccountSection({ u }: { u: SessionUser }) {
   const [open, setOpen] = useState<'pw' | 'del' | null>(null);
   const [cur, setCur] = useState(''), [next, setNext] = useState(''), [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [ok, setOk] = useState<string | null>(null);
+  // Accounts made with Google or GitHub have no RideLog password: no password change, and delete skips it.
+  const [linked, setLinked] = useState<string[] | null>(null);
+  useEffect(() => { authClient.listAccounts().then(r => setLinked(r.data?.map(a => a.providerId) ?? null)).catch(() => {}) }, []);
+  const hasPassword = linked?.includes('credential') ?? true;
+  const social = (linked ?? []).filter(p => p === 'google' || p === 'github').map(p => p === 'google' ? 'Google' : 'GitHub');
   const toggle = (k: 'pw' | 'del') => { setOpen(o => o === k ? null : k); setErr(null); setOk(null); setCur(''); setNext(''); setConfirm('') };
 
   async function changePw(e: React.FormEvent) {
@@ -340,9 +345,9 @@ function AccountSection({ u }: { u: SessionUser }) {
     e.preventDefault(); setErr(null);
     if (confirm.trim().toLowerCase() !== 'delete') return setErr('Type DELETE to confirm.');
     setBusy(true);
-    const r = await authClient.deleteUser({ password: cur });
+    const r = await authClient.deleteUser(hasPassword ? { password: cur } : {});
     setBusy(false);
-    if (r.error) return setErr(r.error.message || 'The password is wrong.');
+    if (r.error) return setErr(hasPassword ? r.error.message || 'The password is wrong.' : 'For safety, sign out and back in, then delete the account right away.');
     rides.forget(u.id);
     await signOut().catch(() => {});
     nav('/');
@@ -351,8 +356,8 @@ function AccountSection({ u }: { u: SessionUser }) {
   return (
     <Section title="Account">
       <Card className="divide-y">
-        <div className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><div className="text-sm text-muted-foreground">Email</div><div className="truncate font-medium">{u.email}</div></div></div>
-        <div className="p-4">
+        <div className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><div className="text-sm text-muted-foreground">Email</div><div className="truncate font-medium">{u.email}</div></div>{social.length > 0 && <span className="shrink-0 text-xs text-muted-foreground">via {social.join(' and ')}</span>}</div>
+        {hasPassword && <div className="p-4">
           <button className="flex w-full items-center gap-3 text-left font-medium" aria-expanded={open === 'pw'} onClick={() => toggle('pw')}><KeyRound className="size-4 text-muted-foreground" />Change password</button>
           {open === 'pw' && <form className="mt-4 grid gap-3" onSubmit={changePw} noValidate>
             <div className="grid gap-1.5"><Label htmlFor="pw-cur">Current password</Label><Input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></div>
@@ -361,7 +366,7 @@ function AccountSection({ u }: { u: SessionUser }) {
             <Button type="submit" disabled={busy} className="justify-self-start">Change password</Button>
           </form>}
           {ok && <p role="status" className="mt-3 flex items-center gap-2 text-sm"><Check className="size-4 text-primary" />{ok}</p>}
-        </div>
+        </div>}
         <div className="p-4">
           <button className="flex w-full items-center gap-3 text-left font-medium" onClick={async () => { await signOut(); nav('/app') }}><LogOut className="size-4 text-muted-foreground" />Sign out</button>
         </div>
@@ -369,7 +374,7 @@ function AccountSection({ u }: { u: SessionUser }) {
           <button className="flex w-full items-center gap-3 text-left font-medium text-brake" aria-expanded={open === 'del'} onClick={() => toggle('del')}><Trash2 className="size-4" />Delete account</button>
           {open === 'del' && <form className="mt-4 grid gap-3" onSubmit={del} noValidate>
             <p className="text-sm text-muted-foreground">This deletes your account, your profile photo and all {list.length === 1 ? '1 synced ride' : `${list.length} synced rides`} for good. It can’t be undone.</p>
-            <div className="grid gap-1.5"><Label htmlFor="del-pw">Password</Label><Input id="del-pw" type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></div>
+            {hasPassword && <div className="grid gap-1.5"><Label htmlFor="del-pw">Password</Label><Input id="del-pw" type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></div>}
             <div className="grid gap-1.5"><Label htmlFor="del-confirm">Type DELETE to confirm</Label><Input id="del-confirm" autoCapitalize="characters" autoComplete="off" value={confirm} onChange={e => setConfirm(e.target.value)} /></div>
             {err && <p role="alert" className="rounded-xl bg-brake/10 p-3 text-sm text-brake">{err}</p>}
             <Button type="submit" variant="destructive" disabled={busy} className="justify-self-start">Delete my account</Button>
