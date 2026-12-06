@@ -17,13 +17,15 @@ work exactly as on the web, with nothing to republish. What the app adds:
 
 - every run attaches `RideLog.apk` to the run (Actions tab, open the run, Artifacts);
 - runs on the default branch also publish it as the latest release
-  (https://github.com/nagulog1/ridelog/releases/latest, signed-in collaborators only while the repo is private)
+  (https://github.com/nagulog1/ridelog/releases/latest)
   and commit it to `frontend/public/download/RideLog.apk`, so anyone can download it from
   https://ridelog-lime.vercel.app/download/RideLog.apk (the landing page's Download for Android button).
 
 Open the release on the phone, tap `RideLog.apk`, then Install (allow installs from the browser if asked).
-APKs are signed with `android/app/sideload.keystore`, a fixed sideload-only key, so each new version installs over
-the last. A Play Store release would need its own upload key kept in a GitHub secret.
+APKs are signed with one fixed release key, so each new version installs over the last. The key is never in the repo:
+CI reads it from two repository secrets, `ANDROID_KEYSTORE_B64` (the PKCS12 keystore, base64, alias `ridelog`) and
+`ANDROID_KEYSTORE_PASSWORD`. Keep a backup of the keystore and password outside GitHub: without them no new version
+can update an installed app. A local build without those variables is signed with the debug key.
 
 ## Building locally
 
