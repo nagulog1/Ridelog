@@ -64,7 +64,10 @@ async function finish(url: string) {
   if (token && sessionStorage.getItem('ridelog:oauth-used') === token) return;
   if (token) sessionStorage.setItem('ridelog:oauth-used', token);
   const fail = (m: string) => listeners.forEach(l => l(m));
-  if (!token || !verifier) return fail('Sign-in was cancelled. Try again.');
+  const err = u.searchParams.get('error');
+  if (err === 'account_not_linked') return fail('This email already has a RideLog account. Sign in with your email and password.');
+  if (err || !token) return fail('That sign-in didn’t go through. Try again.');
+  if (!verifier) return fail('Sign-in timed out. Try again.');
   listeners.forEach(l => l(null));
   const r = await fetch('/api/auth/app-oauth/finish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include',

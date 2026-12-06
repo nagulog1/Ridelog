@@ -28,7 +28,8 @@ export const appOAuth = () => ({
       method: 'GET',
       query: z.object({ c: z.string().optional(), error: z.string().optional() }),
     }, async (ctx) => {
-      const fail = () => ctx.redirect('/app-return?error=1');
+      const code = (ctx.query.error ?? '').replace(/[^a-z_]/g, '').slice(0, 40) || 'failed';
+      const fail = () => ctx.redirect(`/app-return?error=${code}`);
       const c = ctx.query.c;
       if (ctx.query.error || !c || !CHALLENGE.test(c)) throw fail();
       const s = await getSessionFromCtx(ctx);
