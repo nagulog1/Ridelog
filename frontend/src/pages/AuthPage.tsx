@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { signIn, signUp } from '../lib/auth';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input, Label } from '../components/ui/input';
 import { Logo } from '../components/Logo';
+import { OAuthButtons } from '../components/OAuthButtons';
 
 export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const nav = useNavigate();
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState('');
-  const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(() => new URLSearchParams(location.search).has('oauth') ? 'That sign-in didn’t go through. Try again.' : null);
+  const [busy, setBusy] = useState(false);
+  const onOAuthError = useCallback((m: string | null) => setErr(m), []);
   const isUp = mode === 'signup';
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
@@ -29,7 +32,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         <div className="w-full max-w-sm">
           <h1 className="text-2xl font-semibold">{isUp ? 'Create your account' : 'Welcome back'}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{isUp ? 'Back up every ride and open your logbook on any device. Rides already on this phone come with you.' : 'Sign in to sync your rides.'}</p>
-          <Card className="mt-6 p-5">
+          <Card className="mt-6 grid gap-4 p-5">
+            <OAuthButtons onError={onOAuthError} />
             <form className="grid gap-4" onSubmit={submit} noValidate>
               {err && <div role="alert" className="rounded-xl bg-brake/10 p-3 text-sm text-brake">{err}</div>}
               {isUp && <div className="grid gap-1.5"><Label htmlFor="name">Name</Label><Input id="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></div>}

@@ -3,7 +3,7 @@ import { and, count, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArray, or
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { auth } from './auth.js';
+import { auth, enabledProviders } from './auth.js';
 import { db, schema } from './db/client.js';
 import { limit } from './limit.js';
 import nav from './nav.js';
@@ -21,6 +21,25 @@ app.use('*', async (c, next) => (c.req.path.startsWith('/api/auth/') ? next() : 
 // (any length of name, any image URL). The app never calls it, so close it.
 app.post('/auth/update-user', (c) => c.json({ error: 'Edit your profile from the Profile page.' }, 404));
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
+
+// Which "Continue with ..." buttons the sign-in page should show.
+app.get('/auth-providers', (c) => c.json({ providers: enabledProviders }));
+
+/* Starts Google or GitHub sign-in in the Chrome tab the Android app opens (see backend/app-oauth.ts). A plain link,
+   so it works as the first page of a fresh tab; Better Auth's state cookie is passed through on the redirect. */
+app.get('/app-auth/start', async (c) => {
+  const provider = c.req.query('provider') ?? '', challenge = c.req.query('challenge') ?? '';
+  if (!enabledProviders.includes(provider) || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return c.redirect('/app-return?error=1');
+  const handoff = `/api/auth/app-oauth/handoff?c=${challenge}`;
+  const res = await auth.api.signInSocial({
+    body: { provider: provider as 'google', callbackURL: handoff, errorCallbackURL: handoff, disableRedirect: true },
+    headers: c.req.raw.headers, returnHeaders: true,
+  });
+  if (!res.response?.url) return c.redirect('/app-return?error=1');
+  const out = c.redirect(res.response.url);
+  for (const v of res.headers.getSetCookie()) out.headers.append('set-cookie', v);
+  return out;
+});
 
 // Place search and turn-by-turn routes (backend/nav.ts). Works signed out too, rate limited per IP.
 app.route('/nav', nav);

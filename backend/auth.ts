@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { db, schema } from './db/client.js';
+import { appOAuth } from './app-oauth.js';
 
 const trusted = (process.env.TRUSTED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 // On Vercel, also trust the deployment's own URLs so previews and production work without extra setup.
@@ -20,6 +21,29 @@ function checkUser(u: { name?: unknown; image?: unknown }) {
   }
   return { data: u as any };
 }
+
+/* A new account from Google or GitHub brings that service's name and photo. Keep a usable name and drop the outside
+   photo (the app only shows its own avatars), instead of refusing the sign-up the way checkUser would. */
+function checkNewUser(u: { name?: unknown; email?: unknown; image?: unknown }) {
+  const name = typeof u.name === 'string' ? u.name.trim() : '';
+  u.name = (name || String(u.email ?? '').split('@')[0] || 'Rider').slice(0, 50);
+  if (u.image != null && !(typeof u.image === 'string' && SAFE_IMAGE.test(u.image))) u.image = null;
+  return checkUser(u);
+}
+
+/* Google and GitHub sign-in switch on when their keys are set in Vercel, and the sign-in page only shows the
+   buttons that work. Redirect URIs to register: <site>/api/auth/callback/google and .../callback/github. */
+const socialProviders: Record<string, any> = {};
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  socialProviders.google = { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, prompt: 'select_account' };
+}
+if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
+  socialProviders.github = {
+    clientId: process.env.GITHUB_CLIENT_ID, clientSecret: process.env.GITHUB_CLIENT_SECRET,
+    mapProfileToUser: (p: { name?: string | null; login?: string }) => ({ name: p.name || p.login }),
+  };
+}
+export const enabledProviders = Object.keys(socialProviders);
 
 export const auth = betterAuth({
   appName: 'RideLog',
@@ -42,6 +66,8 @@ export const auth = betterAuth({
       '/sign-up/email': { window: 60 * 60, max: 5 },
       '/change-password': { window: 60, max: 5 },
       '/delete-user': { window: 60, max: 5 },
+      '/sign-in/social': { window: 60, max: 10 },
+      '/app-oauth/finish': { window: 60, max: 10 },
       '/update-user': { window: 60, max: 20 },
       // Read-only and called on every page load; skip the extra database write.
       '/get-session': false,
@@ -51,7 +77,7 @@ export const auth = betterAuth({
   advanced: { ipAddress: { ipAddressHeaders: ['x-vercel-forwarded-for', 'x-forwarded-for'] } },
   databaseHooks: {
     user: {
-      create: { before: async (u) => checkUser(u) },
+      create: { before: async (u) => checkNewUser(u) },
       update: { before: async (u) => checkUser(u) },
     },
   },
@@ -68,6 +94,10 @@ export const auth = betterAuth({
     deleteUser: { enabled: true },
   },
   emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: true },
+  socialProviders,
+  // Signing in with Google or GitHub on an email that already has a RideLog account joins them, so rides stay together.
+  account: { accountLinking: { enabled: true, trustedProviders: ['google', 'github'] } },
+  plugins: [appOAuth()],
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
 });
 
