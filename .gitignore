@@ -5,3 +5,9 @@ dist
 *.log
 .vercel
 .taste-skill/
+
+# Signing keys never go in the repo (the release key is a GitHub Actions secret)
+*.jks
+*.keystore
+*.p12
+keystore.properties

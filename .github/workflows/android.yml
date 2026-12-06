@@ -46,8 +46,20 @@ jobs:
           cache: gradle
 
       # GitHub's Ubuntu runners already have the Android SDK (ANDROID_HOME); Gradle fetches any missing platform.
+      # The signing key comes from repository secrets, never from the repo. Settings > Secrets and variables >
+      # Actions: ANDROID_KEYSTORE_B64 (the keystore, base64) and ANDROID_KEYSTORE_PASSWORD.
+      - name: Write the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Add the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD secrets"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "RIDELOG_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: android
+        env:
+          RIDELOG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
 
       - name: Name the APK
@@ -67,10 +79,10 @@ jobs:
           gh release create "$tag" RideLog.apk \
             --target "${{ github.sha }}" \
             --title "RideLog for Android 1.0.${{ github.run_number }}" \
-            --notes "Open this page on your Android phone, tap RideLog.apk, then Install. If the phone asks, allow installs from your browser. Each new version installs over the old one." \
+            --notes "Open this page on your Android phone, tap RideLog.apk, then Install. If the phone asks, allow installs from your browser. Each new version installs over the old one. If you installed RideLog before 6 December 2026, uninstall it once first: the app is now signed with a new key. Your rides are saved online." \
             --latest
 
-      # The landing page serves the APK from the site, because the repo (and so its releases) is private.
+      # The landing page serves the APK from the site, so the download link stays the same.
       # Committing it here makes Vercel redeploy with the new build. This push uses GITHUB_TOKEN, so it doesn't
       # start another workflow run, and the path is outside this workflow's triggers anyway.
       - name: Publish the APK on the website

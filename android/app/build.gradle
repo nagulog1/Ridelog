@@ -18,22 +18,22 @@ android {
         }
     }
     signingConfigs {
-        // One fixed key for APKs installed straight from GitHub, so each new build updates the app in place
-        // instead of asking to uninstall it first. It is not a Play Store key: a Play upload key would live in
-        // a GitHub secret, never in the repo.
-        sideload {
-            storeFile file('sideload.keystore')
-            storePassword 'android'
-            keyAlias 'ridelog'
-            keyPassword 'android'
+        // The release key never lives in the repo. CI writes it from the ANDROID_KEYSTORE_B64 secret and passes
+        // its path and password in the environment. Without them (a local build) the release falls back to the
+        // debug key, which installs fine but can't update an app installed from GitHub.
+        release {
+            def ks = System.getenv('RIDELOG_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('RIDELOG_KEYSTORE_PASSWORD')
+                keyAlias 'ridelog'
+                keyPassword System.getenv('RIDELOG_KEYSTORE_PASSWORD')
+            }
         }
     }
     buildTypes {
-        debug {
-            signingConfig signingConfigs.sideload
-        }
         release {
-            signingConfig signingConfigs.sideload
+            signingConfig System.getenv('RIDELOG_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
