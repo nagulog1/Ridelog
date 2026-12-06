@@ -10,6 +10,7 @@ import { applyUnits } from './lib/prefs';
 import Landing from './pages/Landing';
 import AuthPage from './pages/AuthPage';
 import AppReturn from './pages/AppReturn';
+import { Privacy, Terms } from './pages/Legal';
 import './lib/oauth';
 import AppShell from './pages/AppShell';
 import RideHome from './pages/RideHome';
@@ -42,6 +43,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/app-return" element={<AppReturn />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="/app" element={<AppShell />}>
           <Route index element={<RideHome />} />
           <Route path="home" element={<AppHome />} />

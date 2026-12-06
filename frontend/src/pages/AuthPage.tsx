@@ -44,6 +44,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           </Card>
           <p className="mt-5 text-center text-sm text-muted-foreground">{isUp ? <>Already have an account? <Link className="font-medium text-foreground underline underline-offset-4" to="/login">Sign in</Link></> : <>New to RideLog? <Link className="font-medium text-foreground underline underline-offset-4" to="/signup">Create an account</Link></>}</p>
           <p className="mt-2 text-center text-sm text-muted-foreground"><Link className="underline underline-offset-4" to="/app">Use RideLog without an account</Link></p>
+          <p className="mt-6 text-center text-xs text-muted-foreground">By continuing you agree to the <Link className="underline underline-offset-4" to="/terms">terms</Link> and <Link className="underline underline-offset-4" to="/privacy">privacy policy</Link>.</p>
         </div>
       </main>
     </div>
