@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
+import { and, eq } from 'drizzle-orm';
 import { db, schema } from './db/client.js';
 import { appOAuth } from './app-oauth.js';
 
@@ -45,6 +46,19 @@ if (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET) {
 }
 export const enabledProviders = Object.keys(socialProviders);
 
+/* Google or GitHub joining an existing email account (see accountLinking below). RideLog never verified the email
+   on password accounts, so anyone could have signed up with someone else's address first. Google and GitHub do
+   prove the address, so when one of them joins an unverified account, that account now belongs to whoever owns the
+   email: the old password is removed, every older session is signed out, and the email is marked verified. */
+async function claimUnverifiedAccount(a: { userId: string; providerId: string }) {
+  if (a.providerId !== 'google' && a.providerId !== 'github') return;
+  const [u] = await db.select({ verified: schema.user.emailVerified }).from(schema.user).where(eq(schema.user.id, a.userId));
+  if (!u || u.verified) return;
+  await db.delete(schema.account).where(and(eq(schema.account.userId, a.userId), eq(schema.account.providerId, 'credential')));
+  await db.delete(schema.session).where(eq(schema.session.userId, a.userId));
+  await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, a.userId));
+}
+
 export const auth = betterAuth({
   appName: 'RideLog',
   secret: process.env.BETTER_AUTH_SECRET,
@@ -76,6 +90,9 @@ export const auth = betterAuth({
   // Vercel sets these from the real client address (a client can't spoof them there).
   advanced: { ipAddress: { ipAddressHeaders: ['x-vercel-forwarded-for', 'x-forwarded-for'] } },
   databaseHooks: {
+    account: {
+      create: { after: async (a) => claimUnverifiedAccount(a) },
+    },
     user: {
       create: { before: async (u) => checkNewUser(u) },
       update: { before: async (u) => checkUser(u) },
@@ -96,7 +113,8 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: true },
   socialProviders,
   // Signing in with Google or GitHub on an email that already has a RideLog account joins them, so rides stay together.
-  account: { accountLinking: { enabled: true, trustedProviders: ['google', 'github'] } },
+  // requireLocalEmailVerified is off because no RideLog email is verified yet; claimUnverifiedAccount keeps that safe.
+  account: { accountLinking: { enabled: true, trustedProviders: ['google', 'github'], requireLocalEmailVerified: false } },
   plugins: [appOAuth()],
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
 });
