@@ -38,50 +38,45 @@ Rides are saved on the phone first, so the app works offline and without an acco
 ## Architecture
 
 ```mermaid
-flowchart LR
-  subgraph Phone["Rider's phone"]
-    Browser["Web browser"]
-    Shell["Android app<br/>Capacitor shell + background GPS"]
-    React["React app (Vite)<br/>MapLibre GL map"]
-    Local[("Local store<br/>rides saved offline first")]
-  end
+flowchart TB
+  Browser["Web browser"]
+  Shell["Android app<br/>Capacitor, background GPS"]
+  React["React app<br/>MapLibre map"]
+  Local[("Offline store<br/>on the phone")]
+  Direct["CARTO · Open-Meteo · Overpass<br/>tiles, weather, speed limits"]
+
+  Browser --> React
+  Shell -- "loads /app" --> React
+  React <--> Local
+  React --> Direct
 
   subgraph Vercel["Vercel · ridelog-lime.vercel.app"]
-    Static["Static site<br/>React build in dist/"]
-    API["Hono API<br/>api/index.ts → backend/app.ts"]
+    Static["Static site<br/>+ APK download"]
+    API["Hono API<br/>/api/*"]
     Auth["Better Auth<br/>email, Google, GitHub"]
     Nav["Navigation proxy<br/>/api/nav"]
   end
 
-  DB[("Neon Postgres<br/>via Drizzle ORM")]
-
-  subgraph Ext["Outside services"]
-    Tiles["CARTO<br/>map tiles"]
-    Meteo["Open-Meteo<br/>ride weather"]
-    OSM["OSM Overpass<br/>speed limits"]
-    ORS["openrouteservice<br/>routes and search"]
-    Photon["Photon<br/>search fallback"]
-    OAuth["Google / GitHub<br/>sign-in"]
-  end
-
-  CI["GitHub Actions<br/>build + sign the APK"]
-
-  Browser --> React
-  Shell -- "loads /app" --> React
-  Static -- "serves" --> React
-  React <--> Local
-  React -- "/api/*" --> API
+  React -. "served by" .-> Static
+  React -- "sync" --> API
   API --> Auth
   API --> Nav
+
+  CI["GitHub Actions<br/>builds + signs the APK"] -- "APK" --> Static
+  DB[("Neon Postgres")]
+  OAuth["Google / GitHub<br/>OAuth"]
+  ORS["openrouteservice<br/>Photon as fallback"]
   API --> DB
-  Auth --> DB
-  Auth <--> OAuth
+  Auth --> OAuth
   Nav --> ORS
-  Nav -.-> Photon
-  React --> Tiles
-  React --> Meteo
-  React --> OSM
-  CI -- "GitHub release +<br/>/download/RideLog.apk" --> Static
+
+  classDef box fill:#141414,stroke:#555,color:#f5f5f5
+  classDef key fill:#c6f432,stroke:#c6f432,color:#111
+  classDef data fill:#141414,stroke:#c6f432,stroke-width:2px,color:#f5f5f5
+  class Browser,Shell,Static,API,Auth,Nav,Direct,OAuth,ORS,CI box
+  class React key
+  class Local,DB data
+  style Vercel fill:transparent,stroke:#888,stroke-dasharray:4 4
 ```
 
 - **One web app, two ways in.** The site and the Android app run the same React build. The app is a Capacitor shell that loads `ridelog-lime.vercel.app/app` and adds background GPS, so a ride keeps recording with the screen off.
