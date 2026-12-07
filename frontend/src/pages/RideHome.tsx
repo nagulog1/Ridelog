@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, Check, ChevronRight, ExternalLink, MapPinPlus, FastForward, Navigation, Play, Square, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, ExternalLink, MapPinPlus, FastForward, Navigation, Play, SlidersHorizontal, Square, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react';
 import { cancelNav, googleMapsUrl, planTo, reverse, showDist, startGuidance, useNav, type Dest } from '../lib/nav';
 import { canSpeak, setVoice, unlockVoice, useVoice } from '../lib/speak';
 import { NavMap } from '../components/NavMap';
@@ -12,7 +12,9 @@ import { inFrame, useRecorder } from '../lib/recorder';
 import { useRides } from '../lib/store';
 import { clock, du, dur, km, kmh, plural, su, when } from '../lib/ride';
 import { LiveMap, RideMap } from '../components/maps';
-import { RouteSketch, Stat } from '../components/bits';
+import { RouteSketch } from '../components/bits';
+import { LayoutEditor, LiveStats } from '../components/LiveStats';
+import { PRESETS, same, useLiveLayout, type LiveVals } from '../lib/livelayout';
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
 import type { ShellCtx } from './AppShell';
@@ -56,7 +58,7 @@ export default function RideHome() {
         : live ? <LiveMap pts={live.rec.pts} brakes={live.rec.brakes} bottom={h} /> : <IdleMap bottom={h} onPick={pick} />}
       {guiding && <div ref={banner} className="absolute inset-x-0 top-0 z-30 p-3 md:left-6 md:top-6 md:right-auto md:w-[400px] md:p-0"><NavBanner /></div>}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 md:inset-x-auto md:left-6 md:bottom-6 md:w-[400px] md:p-0">
-        <div ref={card} className={cn('pointer-events-auto rounded-3xl border bg-card p-4 shadow-float transition-colors', live?.over && 'border-primary')}>
+        <div ref={card} className={cn('pointer-events-auto max-h-[calc(100dvh-16rem)] md:max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain rounded-3xl border bg-card p-4 shadow-float transition-colors [scrollbar-width:none]', live?.over && 'border-primary')}>
           {nav?.phase === 'preview' ? <RoutePreview live={!!live} onStart={start} onDemo={demo} />
             : searching ? <DestSearch onPick={choose} onClose={() => setSearching(false)} />
             : live ? (guiding ? <NavLiveCard /> : <LiveCard onWhereTo={() => setSearching(true)} />)
@@ -90,7 +92,12 @@ function IdleCard({ onWhereTo }: { onWhereTo: () => void }) {
   const [params, setParams] = useSearchParams();
   // The landing page's "Start a demo ride" links here with ?demo=1, so the demo actually starts.
   useEffect(() => { if (params.get('demo') === '1') { setParams({}, { replace: true }); startDemo() } }, [params, setParams, startDemo]);
+  const [customising, setCustomising] = useState(false);
   const r = list[0];
+  if (customising) return <div className="grid gap-3">
+    <div className="flex items-baseline justify-between gap-3"><span className="font-medium">Your ride screen</span><span className="text-xs text-muted-foreground">Sample numbers</span></div>
+    <LayoutEditor vals={SAMPLE} onDone={() => setCustomising(false)} />
+  </div>;
   const env = !('geolocation' in navigator) ? 'This browser has no GPS access, so only the demo ride works here.'
     : !window.isSecureContext ? 'GPS needs a secure (https) page. Open RideLog from its https link.'
     : inFrame ? 'If GPS doesn’t start in this preview, open RideLog in its own tab. The demo ride works everywhere.' : null;
@@ -113,7 +120,22 @@ function IdleCard({ onWhereTo }: { onWhereTo: () => void }) {
         <SyncNote compact />
       </div>
       <SpeedAlertSettings compact />
+      <LayoutRow onOpen={() => setCustomising(true)} />
     </div>
+  );
+}
+
+/** Numbers for customising the screen before a ride, so every slot shows something. */
+const SAMPLE: LiveVals = { speed: 34 / 3.6, max: 58 / 3.6, avgKmh: 27, dist: 12400, elapsed: 1665, moving: 1520, brakes: 2, now: Date.now() };
+
+/** One row under the speed alerts: what the ride screen shows, and a way in to change it. */
+function LayoutRow({ onOpen }: { onOpen: () => void }) {
+  const l = useLiveLayout();
+  const preset = PRESETS.find(p => same(p.l, l));
+  return (
+    <button onClick={onOpen} className="-mt-1 flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left text-sm text-muted-foreground hover:text-foreground">
+      <SlidersHorizontal className="size-4 shrink-0" /><span className="flex-1">Ride screen</span><span className="text-xs">{preset ? preset.name : 'Your layout'}</span><ChevronRight className="size-4" />
+    </button>
   );
 }
 
@@ -137,9 +159,12 @@ function WeekGoal() {
 function LiveCard({ onWhereTo }: { onWhereTo: () => void }) {
   const { live, skip, stop } = useRecorder();
   const prefs = useAlertPrefs();
+  const layout = useLiveLayout();
+  const [editing, setEditing] = useState(false);
   const st = live!, rec = st.rec, last = rec.pts[rec.pts.length - 1], lim = st.limit;
+  const vals: LiveVals = { speed: last?.v ?? 0, max: rec.max, avgKmh: rec.avg, dist: rec.dist, elapsed: (st.now - rec.t0) / 1000, moving: rec.moving, brakes: rec.brakes.length, now: st.now };
   return (
-    <div className="grid gap-3">
+    <div className={cn('grid', layout.size === 'compact' && !editing ? 'gap-2' : 'gap-3')}>
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="flex min-w-0 items-center gap-2 font-medium text-rec"><span className="rec-dot size-2 shrink-0 rounded-full bg-rec" /><span className="truncate">{st.demo ? 'Demo ride at 30× speed' : st.gotFix ? 'Recording' : 'Waiting for GPS'}</span></span>
         <span className="flex items-center gap-1">
@@ -148,29 +173,26 @@ function LiveCard({ onWhereTo }: { onWhereTo: () => void }) {
             aria-label={prefs.sound ? 'Mute speed limit beeps' : 'Turn speed limit beeps back on'} onClick={() => setAlertPrefs({ sound: !prefs.sound })}>
             {prefs.sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>}
           <button className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Navigate somewhere" onClick={onWhereTo}><Navigation className="size-4" /></button>
+          <button className={cn('grid size-8 place-items-center rounded-full hover:bg-muted', editing ? 'bg-primary text-primary-foreground hover:bg-primary' : 'text-muted-foreground hover:text-foreground')} aria-pressed={editing} aria-label="Customise this screen" onClick={() => setEditing(!editing)}><SlidersHorizontal className="size-4" /></button>
           <span className="num font-medium">{clock((st.now - rec.t0) / 1000)}</span>
         </span>
       </div>
-      <div className="flex items-end justify-between gap-3">
-        <div className={cn('num text-7xl leading-none font-semibold tracking-tighter transition-colors', st.over && 'text-primary')} aria-live="off">{last ? kmh(last.v * 3.6) : 0}<span className="ml-1.5 text-base font-normal tracking-normal text-muted-foreground">{su()}</span></div>
-        <div className="flex items-end gap-4">
-          <div className="pb-1 text-right text-xs text-muted-foreground">Top<div className="num text-base font-semibold text-foreground">{kmh(rec.max * 3.6)} {su()}</div></div>
-          {lim && <LimitSign kmhLimit={lim.kmh} over={st.over} />}
-        </div>
-      </div>
-      {st.over && lim
-        ? <p role="alert" className="-mt-1 text-sm font-medium text-primary">Over the {kmh(lim.kmh)} {su()} limit{lim.source === 'yours' ? ' you set' : lim.road ? ` on ${lim.road}` : ''}. Ease off.</p>
-        : lim && <p className="-mt-1 truncate text-xs text-muted-foreground">{lim.source === 'road' ? `Limit ${kmh(lim.kmh)} ${su()}${lim.road ? ` on ${lim.road}` : ''}, from OpenStreetMap` : `No posted limit found, using your ${kmh(lim.kmh)} ${su()}`}</p>}
-      <div className="grid grid-cols-3 divide-x rounded-2xl bg-muted py-3 [&>*]:px-3">
-        <Stat n={km(rec.dist)} unit={du()} label="Distance" />
-        <Stat n={kmh(rec.avg)} unit={su()} label="Average" />
-        <Stat n={rec.brakes.length} label="Hard brakes" tone={rec.brakes.length ? 'brake' : undefined} />
-      </div>
-      {!st.demo && !st.warn && <p className="text-xs text-muted-foreground">{st.status}. Motion sensor {st.motion.toLowerCase()}.</p>}
+      {editing
+        ? <LayoutEditor vals={vals} over={st.over} aside={lim && <LimitSign kmhLimit={lim.kmh} over={st.over} />} onDone={() => setEditing(false)} />
+        : <>
+          <LiveStats vals={vals} layout={layout} over={st.over} aside={lim && <LimitSign kmhLimit={lim.kmh} over={st.over} small={layout.size === 'compact'} />} />
+          {st.over && lim
+            ? <p role="alert" className="-mt-1 text-sm font-medium text-primary">Over the {kmh(lim.kmh)} {su()} limit{lim.source === 'yours' ? ' you set' : lim.road ? ` on ${lim.road}` : ''}. Ease off.</p>
+            : lim && layout.status && <p className="-mt-1 truncate text-xs text-muted-foreground">{lim.source === 'road' ? `Limit ${kmh(lim.kmh)} ${su()}${lim.road ? ` on ${lim.road}` : ''}, from OpenStreetMap` : `No posted limit found, using your ${kmh(lim.kmh)} ${su()}`}</p>}
+        </>}
+      {!editing && layout.status && !st.demo && !st.warn && <p className="text-xs text-muted-foreground">{st.status}. Motion sensor {st.motion.toLowerCase()}.</p>}
       {st.warn && <p className="flex gap-2 rounded-xl bg-muted p-3 text-sm"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-brake" />{st.warn}</p>}
-      {st.demo
-        ? <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="lg" onClick={skip}><FastForward />Skip to end</Button><Button size="lg" onClick={() => stop()}><Square className="fill-current" />Stop demo</Button></div>
-        : <HoldToStop onStop={() => stop()} />}
+      {/* While editing, the card scrolls: Stop stays pinned to its bottom edge, under the thumb. */}
+      <div className={cn(editing && 'sticky -bottom-4 -mx-4 -mb-4 bg-card px-4 pt-2 pb-4')}>
+        {st.demo
+          ? <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="lg" onClick={skip}><FastForward />Skip to end</Button><Button size="lg" onClick={() => stop()}><Square className="fill-current" />Stop demo</Button></div>
+          : <HoldToStop onStop={() => stop()} />}
+      </div>
     </div>
   );
 }

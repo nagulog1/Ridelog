@@ -200,3 +200,6 @@
 @media (prefers-reduced-motion: reduce) {
   .odo-strip, .route-hero .route-path, .route-hero .route-casing, .route-hero .route-pin { transition: none !important; }
 }
+/* The rider's chosen map icon (vehicles from above); it turns with the heading via the marker's rotation. */
+.rider-icon { display: grid; place-items: center; filter: none; }
+.rider-icon svg { display: block; }

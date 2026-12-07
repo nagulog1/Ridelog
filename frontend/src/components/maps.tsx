@@ -3,6 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { isDarkTheme, useTheme } from '../lib/theme';
 import * as maplibregl from 'maplibre-gl';
+import { riderEl, turns, useRiderIcon } from '../lib/riderIcon';
+import { bearingOf } from '../lib/nav';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre 6 looks for its worker next to its own module file. Vite bundles the library into our chunk and doesn't
@@ -59,7 +61,8 @@ export const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) 
 export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: { lat: number; lng: number }[]; brakes: { lat: number; lng: number }[]; className?: string; bottom?: number }) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
-  const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; pins: number; centered: boolean } | null>(null);
+  const icon = useRiderIcon();
+  const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; meIcon?: string; heading?: number; pins: number; centered: boolean } | null>(null);
   useEffect(() => {
     const map = makeMap(box.current!);
     const s = { map, ready: false, pins: 0, centered: false }; st.current = s;
@@ -78,7 +81,15 @@ export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: {
     if (s.ready) (s.map.getSource('track') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(p => [p.lng, p.lat]) } });
     if (last) {
       const ll: LngLatLike = [last.lng, last.lat];
-      if (!s.me) s.me = new maplibregl.Marker({ element: el('me') }).setLngLat(ll).addTo(s.map); else s.me.setLngLat(ll);
+      // The rider's icon, turned to where they're heading (from the last few metres of track).
+      if (s.me && s.meIcon !== icon) { s.me.remove(); s.me = undefined }
+      if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(icon), rotationAlignment: 'map' }).setLngLat(ll).addTo(s.map); s.meIcon = icon }
+      else s.me.setLngLat(ll);
+      for (let i = pts.length - 2; i >= 0; i--) {
+        const p = pts[i]; if (Math.abs(p.lat - last.lat) + Math.abs(p.lng - last.lng) < 4e-5) continue;
+        s.heading = bearingOf([p.lng, p.lat], [last.lng, last.lat]); break;
+      }
+      s.me.setRotation(turns(icon) ? s.heading ?? 0 : 0);
       if (!s.centered) { s.map.jumpTo({ center: ll, zoom: 16 }); s.centered = true }
       else {
         // keep the dot inside the part of the map that isn't covered by the stats card
