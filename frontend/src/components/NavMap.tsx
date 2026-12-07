@@ -7,6 +7,7 @@ import { LocateFixed } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { ahead, type Dest, type Progress, type Route } from '../lib/nav';
 import { cssColor, el, makeMap, onLoad, onLongPress } from './maps';
+import { riderEl, useRiderIcon } from '../lib/riderIcon';
 
 type Props = {
   route: Route | null; progress: Progress | null; dest: Dest | null; active: boolean;
@@ -20,9 +21,10 @@ type Props = {
 const line = (c: [number, number][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: c } });
 
 export function NavMap({ route, progress, dest, active, pts = [], me, top = 0, bottom = 0, onPick }: Props) {
+  const icon = useRiderIcon();
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
-  const st = useRef<{ map: maplibregl.Map; ready: boolean; me?: maplibregl.Marker; dest?: maplibregl.Marker } | null>(null);
+  const st = useRef<{ map: maplibregl.Map; ready: boolean; me?: maplibregl.Marker; meIcon?: string; dest?: maplibregl.Marker } | null>(null);
   const [follow, setFollow] = useState(true);
   const pick = useRef(onPick); pick.current = onPick;
   const [, setReady] = useState(0);
@@ -77,7 +79,10 @@ export function NavMap({ route, progress, dest, active, pts = [], me, top = 0, b
     const pos: [number, number] | null = onRoute ? progress!.pos : me ? [me.lng, me.lat] : progress?.pos ?? null;
     if (!pos) return;
     const heading = progress?.bearing ?? 0;
-    if (!s.me) s.me = new maplibregl.Marker({ element: el('nav-me'), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(pos).addTo(s.map);
+    // While guiding, the dot would hide which way you face, so it shows as the arrow; vehicles stay as chosen.
+    const ic = icon === 'dot' ? 'arrow' : icon;
+    if (s.me && s.meIcon !== ic) { s.me.remove(); s.me = undefined }
+    if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(ic), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(pos).addTo(s.map); s.meIcon = ic }
     s.me.setLngLat(pos).setRotation(heading);
     if (active && follow) {
       const h = s.map.getContainer().clientHeight;

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, RotateCcw, X } from 'lucide-react';
 import { MAX_TILES, PRESETS, STATS, STAT_IDS, resetLiveLayout, same, setLiveLayout, useLiveLayout, type LiveLayout, type LiveVals, type StatId } from '../lib/livelayout';
 import { useUnits } from '../lib/prefs';
 import { cn } from '../lib/utils';
+import { ICONS, iconSvg, setRiderIcon, useRiderIcon } from '../lib/riderIcon';
 
 type Slot = { k: 'big' } | { k: 'side' } | { k: 'tile'; i: number };
 
@@ -81,6 +82,7 @@ export function LayoutEditor({ vals, aside, over, onDone }: { vals: LiveVals; as
     if (j < 0 || j >= t.length) return; [t[i], t[j]] = [t[j], t[i]]; setLiveLayout({ tiles: t }); setSel({ k: 'tile', i: j });
   };
   const add = () => { const id = STAT_IDS.find(s => !l.tiles.includes(s)); if (!id || l.tiles.length >= MAX_TILES) return; setLiveLayout({ tiles: [...l.tiles, id] }); setSel({ k: 'tile', i: l.tiles.length }) };
+  const icon = useRiderIcon();
   const where = !sel ? '' : sel.k === 'big' ? 'Big number' : sel.k === 'side' ? 'Beside it' : `Tile ${sel.i + 1} of ${l.tiles.length}`;
   return (
     <div className="grid gap-3">
@@ -101,6 +103,16 @@ export function LayoutEditor({ vals, aside, over, onDone }: { vals: LiveVals; as
         </div>
       </div>}
       <div className="grid gap-2">
+        <div className="grid gap-1.5">
+          <span className="text-sm text-muted-foreground">Your icon on the map</span>
+          <div className="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Your icon on the map">
+            {ICONS.map(i => <button type="button" key={i.id} role="radio" aria-checked={icon === i.id} aria-label={i.label} title={i.label} onClick={() => setRiderIcon(i.id)}
+              className={cn('grid aspect-square place-items-center rounded-2xl border transition-colors', icon === i.id ? 'border-primary bg-muted' : 'border-transparent bg-muted/60 hover:bg-muted')}>
+              {i.id === 'dot' ? <span className="size-3.5 rounded-full border-[3px] border-[var(--ink)] bg-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--amber)_28%,transparent)]" />
+                : <span className="rider-icon" dangerouslySetInnerHTML={{ __html: iconSvg(i.id, 30) }} />}
+            </button>)}
+          </div>
+        </div>
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">Card size</span>
           <div className="flex rounded-full bg-muted p-1" role="radiogroup" aria-label="Card size">
