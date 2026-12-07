@@ -202,4 +202,8 @@
 }
 /* The rider's chosen map icon (vehicles from above); it turns with the heading via the marker's rotation. */
 .rider-icon { display: grid; place-items: center; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .5)); }
-.rider-icon svg { display: block; }
+.rider-icon svg, .rider-coin svg { display: block; }
+.rider-coin { position: relative; width: 50px; height: 50px; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .5)); }
+/* The notch sits on a 50px square centred on the coin and rotates around its centre, so it rides the coin's edge. */
+.rider-notch { position: absolute; inset: -14px; display: flex; justify-content: center; transition: transform .4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rider-notch { transition: none } }

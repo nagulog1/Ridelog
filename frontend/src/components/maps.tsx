@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { isDarkTheme, useTheme } from '../lib/theme';
 import * as maplibregl from 'maplibre-gl';
-import { riderEl, turns, useRiderIcon } from '../lib/riderIcon';
+import { isVehicle, riderEl, turns, useRiderIcon } from '../lib/riderIcon';
 import { bearingOf } from '../lib/nav';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -90,6 +90,7 @@ export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: {
         s.heading = bearingOf([p.lng, p.lat], [last.lng, last.lat]); break;
       }
       s.me.setRotation(turns(icon) ? s.heading ?? 0 : 0);
+      if (isVehicle(icon)) (s.me.getElement() as ReturnType<typeof riderEl>).setHeading?.(s.heading == null ? null : s.heading - s.map.getBearing());
       if (!s.centered) { s.map.jumpTo({ center: ll, zoom: 16 }); s.centered = true }
       else {
         // keep the dot inside the part of the map that isn't covered by the stats card

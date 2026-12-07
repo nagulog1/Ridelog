@@ -7,7 +7,7 @@ import { LocateFixed } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { ahead, type Dest, type Progress, type Route } from '../lib/nav';
 import { cssColor, el, makeMap, onLoad, onLongPress } from './maps';
-import { riderEl, useRiderIcon } from '../lib/riderIcon';
+import { isVehicle, riderEl, useRiderIcon } from '../lib/riderIcon';
 
 type Props = {
   route: Route | null; progress: Progress | null; dest: Dest | null; active: boolean;
@@ -82,8 +82,10 @@ export function NavMap({ route, progress, dest, active, pts = [], me, top = 0, b
     // While guiding, the dot would hide which way you face, so it shows as the arrow; vehicles stay as chosen.
     const ic = icon === 'dot' ? 'arrow' : icon;
     if (s.me && s.meIcon !== ic) { s.me.remove(); s.me = undefined }
-    if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(ic), rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(pos).addTo(s.map); s.meIcon = ic }
-    s.me.setLngLat(pos).setRotation(heading);
+    if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(ic), ...(isVehicle(ic) ? {} : { rotationAlignment: 'map' as const, pitchAlignment: 'map' as const }) }).setLngLat(pos).addTo(s.map); s.meIcon = ic }
+    // Vehicles stay upright (their notch turns); the arrow turns with the map.
+    if (isVehicle(ic)) { s.me.setLngLat(pos).setRotation(0); (s.me.getElement() as ReturnType<typeof riderEl>).setHeading?.(heading - (active && follow ? heading : s.map.getBearing())) }
+    else s.me.setLngLat(pos).setRotation(heading);
     if (active && follow) {
       const h = s.map.getContainer().clientHeight;
       // Keep the arrow about a third of the way up the visible map, so more of the road ahead shows.

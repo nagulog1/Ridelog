@@ -1,29 +1,46 @@
-/* The rider's icon on the map: a dot, the nav arrow, or a vehicle seen from above (design A, chosen in Adobe Express).
-   Vehicles and the arrow point "up" and turn with the rider's heading. Kept on this device. */
+/* The rider's icon on the map: the dot, the arrow, or a vehicle in a coin (design D "Lime coin", made in Adobe Express).
+   Vehicles are side views that stay upright; a notch on the coin's edge turns to show the heading.
+   Fixed colours, not theme tokens: the white outer ring keeps the icon visible on both the dark and light maps. */
 import { useSyncExternalStore } from 'react';
 
 export type RiderIcon = 'dot' | 'arrow' | 'motorbike' | 'scooter' | 'bicycle' | 'car';
-const L = 'var(--amber)', K = 'var(--ink)';
-const SVG: Record<Exclude<RiderIcon, 'dot'>, string> = {
-  motorbike: `<rect x="17" y="1.5" width="6" height="10" rx="3" fill="${K}"/><rect x="10" y="10" width="20" height="3.2" rx="1.6" fill="${K}"/><path d="M20 8c6 0 7 6 6.2 14l-.9 10c-.6 4-10 4-10.6 0l-.9-10C13 14 14 8 20 8z" fill="${L}" stroke="${K}" stroke-width="2.4"/><circle cx="20" cy="19.5" r="5.2" fill="${K}"/><rect x="19" y="14.6" width="2" height="9.8" rx="1" fill="${L}"/><rect x="17" y="30.5" width="6" height="8.5" rx="3" fill="${K}"/>`,
-  scooter: `<rect x="17.5" y="1.5" width="5" height="8" rx="2.5" fill="${K}"/><rect x="11" y="8" width="18" height="3.2" rx="1.6" fill="${K}"/><path d="M20 9c5 0 7 3 7 7v15c0 5-14 5-14 0V16c0-4 2-7 7-7z" fill="${L}" stroke="${K}" stroke-width="2.4"/><circle cx="20" cy="23" r="5" fill="${K}"/><rect x="19" y="18.3" width="2" height="9.4" rx="1" fill="${L}"/><rect x="17.5" y="32" width="5" height="7" rx="2.5" fill="${K}"/>`,
-  bicycle: `<rect x="18.3" y="1" width="3.4" height="12" rx="1.7" fill="${K}"/><rect x="18.3" y="27" width="3.4" height="12" rx="1.7" fill="${K}"/><rect x="11" y="10.5" width="18" height="3" rx="1.5" fill="${K}"/><path d="M12.5 18.5c0-3 3.4-4.5 7.5-4.5s7.5 1.5 7.5 4.5-3.4 6.5-7.5 6.5-7.5-3.5-7.5-6.5z" fill="${L}" stroke="${K}" stroke-width="2.4"/><circle cx="20" cy="17.5" r="3.6" fill="${K}"/>`,
-  car: `<rect x="9.5" y="2.5" width="21" height="35" rx="7" fill="${L}" stroke="${K}" stroke-width="2.4"/><path d="M12.5 13.5Q20 10 27.5 13.5L26 18.5H14z" fill="${K}"/><path d="M14 29h12l1.3 3.6Q20 35 12.7 32.6z" fill="${K}"/><rect x="8" y="14" width="2.5" height="4" rx="1" fill="${K}"/><rect x="29.5" y="14" width="2.5" height="4" rx="1" fill="${K}"/>`,
-  arrow: `<path d="M20 3l14 33-14-8-14 8z" fill="${L}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>`,
+const L = '#d4ff3a', K = '#0b0b0a', W = '#f3f0e8';
+const COIN_BG = L, GLYPH = K, HUB = L; // design E would swap these: K, L, K
+
+/** Side-view vehicles, 48×48, facing right. */
+const GLYPHS: Record<'motorbike' | 'scooter' | 'bicycle' | 'car', (f: string, h: string) => string> = {
+  motorbike: (f, h) => `<circle cx="11" cy="33" r="7" fill="${f}"/><circle cx="37" cy="33" r="7" fill="${f}"/><circle cx="11" cy="33" r="2.6" fill="${h}"/><circle cx="37" cy="33" r="2.6" fill="${h}"/><path d="M13 27L20 20.5 30 19.5 36 22.5 41 27.5H34L29 31H18z" fill="${f}"/><path d="M37 33L33.5 21" stroke="${f}" stroke-width="3" stroke-linecap="round"/><circle cx="26.5" cy="11.5" r="4.3" fill="${f}"/><path d="M21 21L25.5 15.5 29.5 17 26.5 22z" fill="${f}"/><path d="M28.5 17.5L34 21" stroke="${f}" stroke-width="2.6" stroke-linecap="round"/>`,
+  scooter: (f, h) => `<circle cx="12" cy="35" r="5.8" fill="${f}"/><circle cx="37" cy="35" r="5.8" fill="${f}"/><circle cx="12" cy="35" r="2.1" fill="${h}"/><circle cx="37" cy="35" r="2.1" fill="${h}"/><path d="M5 31C5 23 11 20.5 17 21.5L25 31z" fill="${f}"/><path d="M8 19.5H20.5" stroke="${f}" stroke-width="4" stroke-linecap="round"/><path d="M17 31.5H33" stroke="${f}" stroke-width="4" stroke-linecap="round"/><path d="M30 33L34 13.5H38.5L40.5 31z" fill="${f}"/><path d="M33 11.5H41" stroke="${f}" stroke-width="3" stroke-linecap="round"/>`,
+  bicycle: f => `<g fill="none" stroke="${f}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="32" r="7.5"/><circle cx="37" cy="32" r="7.5"/><path d="M11 32L18.5 21H31.5L37 32M18.5 21L24 32H11M31.5 21L29.5 15H34M16 17.5H22"/></g><circle cx="24" cy="32" r="2.2" fill="${f}"/>`,
+  car: (f, h) => `<path d="M3.5 32V26.5C3.5 24.5 5 23.3 8 22.6L14.5 15.2C15.6 14 17.2 13.3 19 13.3H30.5C32.3 13.3 33.8 14 34.8 15.3L40.6 22.5C43 23 44.5 24.3 44.5 26.5V32z" fill="${f}"/><path d="M16.5 21.5L20 16.6H25.5V21.5zM28 16.6H30.8L34.6 21.5H28z" fill="${h}"/><circle cx="13" cy="33" r="5.3" fill="${f}"/><circle cx="35" cy="33" r="5.3" fill="${f}"/><circle cx="13" cy="33" r="2.2" fill="${h}"/><circle cx="35" cy="33" r="2.2" fill="${h}"/>`,
 };
+
 export const ICONS: { id: RiderIcon; label: string }[] = [
   { id: 'dot', label: 'Dot' }, { id: 'arrow', label: 'Arrow' }, { id: 'motorbike', label: 'Motorbike' },
   { id: 'scooter', label: 'Scooter' }, { id: 'bicycle', label: 'Bicycle' }, { id: 'car', label: 'Car' },
 ];
-/** Does this icon turn with the rider? The dot doesn't. */
-export const turns = (i: RiderIcon) => i !== 'dot';
-export const iconSvg = (i: RiderIcon, px = 40) => i === 'dot' ? '' : `<svg viewBox="0 0 40 40" width="${px}" height="${px}" aria-hidden="true">${SVG[i]}</svg>`;
+const isVehicle = (i: RiderIcon): i is keyof typeof GLYPHS => i in GLYPHS;
+/** The arrow turns as a whole; vehicles turn only their notch; the dot doesn't turn. */
+export const turns = (i: RiderIcon) => i === 'arrow';
 
-/** The map marker's element. */
-export function riderEl(i: RiderIcon) {
-  const d = document.createElement('div');
+/** The icon as SVG, for the map and the picker. viewBox is centred on the rider. */
+export function iconSvg(i: RiderIcon, px = 40) {
+  if (i === 'dot') return '';
+  if (i === 'arrow') return `<svg viewBox="-20 -20 40 40" width="${px}" height="${px}" aria-hidden="true"><path d="M0-17l14 33-14-8-14 8z" fill="${L}" stroke="${W}" stroke-width="7" stroke-linejoin="round"/><path d="M0-17l14 33-14-8-14 8z" fill="${L}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="-30 -30 60 60" width="${px}" height="${px}" aria-hidden="true"><circle r="29" fill="${W}"/><circle r="26.5" fill="${K}"/><circle r="23.5" fill="${COIN_BG}"/><g transform="translate(-19.5 -21.5) scale(.82)">${GLYPHS[i](GLYPH, HUB)}</g></svg>`;
+}
+
+/** The map marker's element. For vehicles, call setHeading(deg relative to the screen) to turn the notch. */
+export function riderEl(i: RiderIcon): HTMLDivElement & { setHeading?: (deg: number | null) => void } {
+  const d = document.createElement('div') as HTMLDivElement & { setHeading?: (deg: number | null) => void };
   if (i === 'dot') { d.className = 'me'; return d }
-  d.className = 'rider-icon'; d.innerHTML = iconSvg(i, i === 'arrow' ? 34 : 50); return d;
+  if (i === 'arrow') { d.className = 'rider-icon'; d.innerHTML = iconSvg(i, 38); return d }
+  d.className = 'rider-coin';
+  d.innerHTML = `<div class="rider-notch"><svg viewBox="-12 -8 24 16" width="24" height="16"><path d="M0-6.5L9.5 6.5H-9.5z" fill="${L}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/></svg></div>${iconSvg(i, 50)}`;
+  const notch = d.firstElementChild as HTMLElement;
+  d.setHeading = deg => { notch.style.display = deg == null ? 'none' : ''; if (deg != null) notch.style.transform = `rotate(${deg}deg)` };
+  d.setHeading(null);
+  return d;
 }
 
 const KEY = 'ridelog.riderIcon';
@@ -33,3 +50,4 @@ const subs = new Set<() => void>();
 export const riderIcon = () => icon;
 export function setRiderIcon(i: RiderIcon) { icon = i; try { localStorage.setItem(KEY, i) } catch { /* private mode */ } subs.forEach(f => f()) }
 export const useRiderIcon = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, riderIcon, () => 'dot' as RiderIcon);
+export { isVehicle };
