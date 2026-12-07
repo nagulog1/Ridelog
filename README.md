@@ -30,10 +30,64 @@ The screenshots use a made-up rider and generated sample rides, so no real accou
 | Frontend | Vite, React 19, TypeScript, React Router, Tailwind CSS v4 with shadcn-style components |
 | Maps | MapLibre GL with CARTO's free dark vector basemap (the same engine and tiles mapcn uses, no API key) |
 | API | Hono, code in `backend/`, served from `api/index.ts` on Vercel and `backend/dev.ts` locally |
-| Auth | Better Auth, email and password |
+| Auth | Better Auth: email and password, plus Google and GitHub sign-in |
 | Database | Postgres (Neon in production) through Drizzle ORM |
 
 Rides are saved on the phone first, so the app works offline and without an account. When you sign in, rides on the phone are imported and everything syncs to your account.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone["Rider's phone"]
+    Browser["Web browser"]
+    Shell["Android app<br/>Capacitor shell + background GPS"]
+    React["React app (Vite)<br/>MapLibre GL map"]
+    Local[("Local store<br/>rides saved offline first")]
+  end
+
+  subgraph Vercel["Vercel · ridelog-lime.vercel.app"]
+    Static["Static site<br/>React build in dist/"]
+    API["Hono API<br/>api/index.ts → backend/app.ts"]
+    Auth["Better Auth<br/>email, Google, GitHub"]
+    Nav["Navigation proxy<br/>/api/nav"]
+  end
+
+  DB[("Neon Postgres<br/>via Drizzle ORM")]
+
+  subgraph Ext["Outside services"]
+    Tiles["CARTO<br/>map tiles"]
+    Meteo["Open-Meteo<br/>ride weather"]
+    OSM["OSM Overpass<br/>speed limits"]
+    ORS["openrouteservice<br/>routes and search"]
+    Photon["Photon<br/>search fallback"]
+    OAuth["Google / GitHub<br/>sign-in"]
+  end
+
+  CI["GitHub Actions<br/>build + sign the APK"]
+
+  Browser --> React
+  Shell -- "loads /app" --> React
+  Static -- "serves" --> React
+  React <--> Local
+  React -- "/api/*" --> API
+  API --> Auth
+  API --> Nav
+  API --> DB
+  Auth --> DB
+  Auth <--> OAuth
+  Nav --> ORS
+  Nav -.-> Photon
+  React --> Tiles
+  React --> Meteo
+  React --> OSM
+  CI -- "GitHub release +<br/>/download/RideLog.apk" --> Static
+```
+
+- **One web app, two ways in.** The site and the Android app run the same React build. The app is a Capacitor shell that loads `ridelog-lime.vercel.app/app` and adds background GPS, so a ride keeps recording with the screen off.
+- **Offline first.** Rides and places are saved on the phone, then synced to Neon through the API once you sign in.
+- **The browser talks to the map, weather and speed-limit services directly.** Navigation goes through `/api/nav`, which keeps the openrouteservice key on the server.
+- **The APK is built in GitHub Actions** (`.github/workflows/android.yml`), signed with a key from repository secrets, published as the latest GitHub release and copied to the website's download link.
 
 ## Project layout
 
