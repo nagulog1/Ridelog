@@ -201,5 +201,5 @@
   .odo-strip, .route-hero .route-path, .route-hero .route-casing, .route-hero .route-pin { transition: none !important; }
 }
 /* The rider's chosen map icon (vehicles from above); it turns with the heading via the marker's rotation. */
-.rider-icon { display: grid; place-items: center; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .5)); }
+.rider-icon { display: grid; place-items: center; filter: none; }
 .rider-icon svg { display: block; }
