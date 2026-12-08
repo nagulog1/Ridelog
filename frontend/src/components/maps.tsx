@@ -1,9 +1,11 @@
 /* Real-world maps on MapLibre GL with CARTO's free vector basemaps: the same engine and tiles mapcn uses, no API key.
    Swap the style URLs (VITE_MAP_STYLE_LIGHT / _DARK) for MapTiler, Stadia or your own style to change the look. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { LocateFixed } from 'lucide-react';
 import { isDarkTheme, useTheme } from '../lib/theme';
 import * as maplibregl from 'maplibre-gl';
-import { riderEl, turns, useRiderIcon } from '../lib/riderIcon';
+import { riderEl, turns, useRiderIcon, type RiderIcon } from '../lib/riderIcon';
+import { Glide, type Pose } from '../lib/glide';
 import { bearingOf } from '../lib/nav';
 type LngLatLike = maplibregl.LngLatLike; type MLMap = maplibregl.Map; type Marker = maplibregl.Marker;
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -57,50 +59,80 @@ export function onLongPress(map: MLMap, cb: (lat: number, lng: number) => void) 
 }
 export const onLoad = (map: MLMap, f: () => void) => { if (map.isStyleLoaded()) f(); else map.once('style.load', f) };
 
-/** The map shown while riding: the track grows, the blue dot follows you, brake pins drop in. */
+/** The map shown while riding: the track grows, the rider's icon glides from fix to fix with the camera following it, brake pins drop in.
+    Drag the map to look around, then tap Re-centre to follow again. */
 export function LiveMap({ pts, brakes, className = 'map', bottom = 0 }: { pts: { lat: number; lng: number }[]; brakes: { lat: number; lng: number }[]; className?: string; bottom?: number }) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const icon = useRiderIcon();
-  const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; meIcon?: string; heading?: number; pins: number; centered: boolean } | null>(null);
+  const [follow, setFollow] = useState(true);
+  const followRef = useRef(follow); followRef.current = follow;
+  const st = useRef<{ map: MLMap; ready: boolean; me?: Marker; meIcon?: string; heading: number; pins: number; centered: boolean; glide: Glide; tail?: [number, number] } | null>(null);
   useEffect(() => {
     const map = makeMap(box.current!);
-    const s = { map, ready: false, pins: 0, centered: false }; st.current = s;
+    const s: NonNullable<typeof st.current> = { map, ready: false, pins: 0, centered: false, heading: 0, glide: new Glide(p => draw(p)) };
+    st.current = s;
+    // Each animation frame: move the icon, stretch the line's last bit to it, and keep the camera on it.
+    const draw = (p: Pose) => {
+      const ll: [number, number] = [p.lng, p.lat];
+      s.me?.setLngLat(ll).setRotation(s.meIcon && turns(s.meIcon as RiderIcon) ? p.heading : 0);
+      if (s.ready && s.tail) (map.getSource('track-head') as maplibregl.GeoJSONSource | undefined)?.setData(lineOf([s.tail, ll]));
+      if (!s.centered) { map.jumpTo({ center: ll, zoom: 16 }); s.centered = true }
+      // Don't fight the rider while they pinch or tap +/-: catch up once the map stops.
+      else if (followRef.current && !map.isMoving()) map.jumpTo({ center: ll });
+    };
+    map.on('dragstart', () => setFollow(false));
     onLoad(map, () => {
-      map.addSource('track', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } });
-      map.addLayer({ id: 'track-casing', type: 'line', source: 'track', paint: { 'line-color': cssColor('var(--casing)'), 'line-width': 10 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-      map.addLayer({ id: 'track', type: 'line', source: 'track', paint: { 'line-color': cssColor('var(--r2)'), 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-      s.ready = true;
+      map.addSource('track', { type: 'geojson', data: lineOf([]) });
+      map.addSource('track-head', { type: 'geojson', data: lineOf([]) });
+      const casing = { 'line-color': cssColor('var(--casing)'), 'line-width': 10 }, ink = { 'line-color': cssColor('var(--r2)'), 'line-width': 5 };
+      const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
+      map.addLayer({ id: 'track-casing', type: 'line', source: 'track', paint: casing, layout: round });
+      map.addLayer({ id: 'track-head-casing', type: 'line', source: 'track-head', paint: casing, layout: round });
+      map.addLayer({ id: 'track', type: 'line', source: 'track', paint: ink, layout: round });
+      map.addLayer({ id: 'track-head', type: 'line', source: 'track-head', paint: ink, layout: round });
+      s.ready = true; s.glide.redraw();
     });
-    return () => { map.remove(); st.current = null };
+    return () => { s.glide.cancel(); map.remove(); st.current = null };
   }, [theme]);
-  useEffect(() => { st.current?.map.setPadding({ top: 0, left: 0, right: 0, bottom }) }, [bottom, theme]);
+  useEffect(() => { st.current?.map.setPadding({ top: 0, left: 0, right: 0, bottom }); st.current?.glide.redraw() }, [bottom, theme]);
+  // Back to following: glide the camera over to the rider, then the frames take over.
+  useEffect(() => { const s = st.current; if (s && follow && s.glide.cur) s.map.easeTo({ center: [s.glide.cur.lng, s.glide.cur.lat], duration: 500 }) }, [follow]);
   useEffect(() => {
     const s = st.current; if (!s) return;
     const last = pts[pts.length - 1];
-    if (s.ready) (s.map.getSource('track') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts.map(p => [p.lng, p.lat]) } });
+    // The drawn track stops one fix back; the short "head" line runs from there to the gliding icon.
+    if (s.ready) (s.map.getSource('track') as maplibregl.GeoJSONSource | undefined)?.setData(lineOf(pts.slice(0, -1).map(p => [p.lng, p.lat])));
     if (last) {
-      const ll: LngLatLike = [last.lng, last.lat];
-      // The rider's icon, turned to where they're heading (from the last few metres of track).
+      const prev = pts[pts.length - 2];
+      s.tail = prev ? [prev.lng, prev.lat] : [last.lng, last.lat];
       if (s.me && s.meIcon !== icon) { s.me.remove(); s.me = undefined }
-      if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(icon), rotationAlignment: 'map' }).setLngLat(ll).addTo(s.map); s.meIcon = icon }
-      else s.me.setLngLat(ll);
+      if (!s.me) { s.me = new maplibregl.Marker({ element: riderEl(icon), rotationAlignment: 'map' }).setLngLat(s.glide.cur ? [s.glide.cur.lng, s.glide.cur.lat] : [last.lng, last.lat]).addTo(s.map); s.meIcon = icon }
+      // Which way they're heading, from the last few metres of track (a stop doesn't spin the icon).
       for (let i = pts.length - 2; i >= 0; i--) {
         const p = pts[i]; if (Math.abs(p.lat - last.lat) + Math.abs(p.lng - last.lng) < 4e-5) continue;
         s.heading = bearingOf([p.lng, p.lat], [last.lng, last.lat]); break;
       }
-      s.me.setRotation(turns(icon) ? s.heading ?? 0 : 0);
-      if (!s.centered) { s.map.jumpTo({ center: ll, zoom: 16 }); s.centered = true }
-      else {
-        // keep the dot inside the part of the map that isn't covered by the stats card
-        const pt = s.map.project(ll), c = s.map.getContainer(), pad = s.map.getPadding();
-        const x0 = pad.left ?? 0, x1 = c.clientWidth - (pad.right ?? 0), y0 = pad.top ?? 0, y1 = c.clientHeight - (pad.bottom ?? 0), mx = (x1 - x0) * .2, my = (y1 - y0) * .2;
-        if (pt.x < x0 + mx || pt.x > x1 - mx || pt.y < y0 + my || pt.y > y1 - my) s.map.easeTo({ center: ll, duration: 400 });
-      }
+      s.glide.set({ lng: last.lng, lat: last.lat, heading: s.heading });
     }
     for (; s.pins < brakes.length; s.pins++) new maplibregl.Marker({ element: pin(s.pins + 1) }).setLngLat([brakes[s.pins].lng, brakes[s.pins].lat]).addTo(s.map);
   });
-  return <div className={className} ref={box} />;
+  return (
+    <div className={className}>
+      <div ref={box} style={{ position: 'absolute', inset: 0 }} />
+      {!follow && <RecentreButton bottom={bottom} onClick={() => setFollow(true)} />}
+    </div>
+  );
+}
+const lineOf = (c: [number, number][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: c } });
+/** Shown after the rider drags the map away from themselves. */
+export function RecentreButton({ bottom, onClick }: { bottom: number; onClick: () => void }) {
+  return (
+    <button onClick={onClick} style={{ bottom: bottom + 12 }}
+      className="absolute right-3 z-10 flex h-11 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold shadow-float">
+      <LocateFixed className="size-4" />Re-centre
+    </button>
+  );
 }
 
 const band = (k: number, max: number) => { if (!max) return 1; const f = k / Math.max(max, 1); return f < .4 ? 0 : f < .75 ? 1 : 2 };
