@@ -38,6 +38,11 @@ const b64url = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new 
 /** Starts sign-in. Resolves with an error message, or never (the page navigates away). */
 export async function continueWith(p: Provider): Promise<string | null> {
   if (!isNativeApp) {
+    // Google and GitHub only know ridelog-lime's callback, and the sign-in cookie must be set on that same address.
+    if (location.hostname === 'rideloghq.vercel.app') {
+      location.assign(`https://ridelog-lime.vercel.app${location.pathname}${location.search}`);
+      return null;
+    }
     const r = await signIn.social({ provider: p, callbackURL: '/app', errorCallbackURL: '/login?oauth=failed' });
     return r.error ? r.error.message || `Couldn’t reach ${PROVIDER_NAME[p]}. Try again.` : null;
   }
