@@ -5,7 +5,16 @@ import { and, eq } from 'drizzle-orm';
 import { db, schema } from './db/client.js';
 import { appOAuth } from './app-oauth.js';
 
+/* Sign-in lives on one address. The Android app loads it (capacitor.config.json) and Google/GitHub have its callback
+   URLs registered. Don't derive it from VERCEL_PROJECT_PRODUCTION_URL: Vercel moves that to whichever production domain
+   it prefers (it switched to rideloghq.vercel.app once that was added), which broke Google sign-in with
+   redirect_uri_mismatch and email sign-in with "Invalid origin". BETTER_AUTH_URL still overrides it. */
+export const SIGN_IN_URL = 'https://ridelog-lime.vercel.app';
+// Every address of the production site, so email sign-in works from any of them.
+const PRODUCTION_ORIGINS = [SIGN_IN_URL, 'https://rideloghq.vercel.app'];
+
 const trusted = (process.env.TRUSTED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+if (process.env.VERCEL_ENV === 'production') trusted.push(...PRODUCTION_ORIGINS);
 // On Vercel, also trust the deployment's own URLs so previews and production work without extra setup.
 for (const v of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) if (v) trusted.push(`https://${v}`);
 
@@ -62,7 +71,8 @@ async function claimUnverifiedAccount(a: { userId: string; providerId: string })
 export const auth = betterAuth({
   appName: 'RideLog',
   secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined),
+  baseURL: process.env.BETTER_AUTH_URL
+    || (process.env.VERCEL_ENV === 'production' ? SIGN_IN_URL : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined),
   basePath: '/api/auth',
   trustedOrigins: trusted,
   database: drizzleAdapter(db, {
