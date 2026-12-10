@@ -9,8 +9,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "allowImportingTsExtensions": false,
-    "types": ["vite/client", "node"]
+    "allowImportingTsExtensions": false
   },
   "include": ["frontend/src", "frontend/vite.config.ts", "backend", "api"]
 }
