@@ -5,7 +5,7 @@ name: Tests
 on:
   pull_request:
   push:
-    branches: [claude/project-thread-jt9d99]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

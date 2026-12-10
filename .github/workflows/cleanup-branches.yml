@@ -1,0 +1,55 @@
+# Deletes old branches whose work is already in the default branch.
+# Run it by hand: Actions > Clean up merged branches > Run workflow.
+# A branch is deleted only when
+#   - it is not the default branch,
+#   - it has no open pull request, and
+#   - its last commit is the head of a merged pull request, or all its commits are already in the default branch.
+# Anything else is listed in the log and left alone. A deleted PR branch can be restored from its pull request page.
+name: Clean up merged branches
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list what would be deleted'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete merged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          echo "Default branch: $DEFAULT"
+          branches=$(gh api "repos/$REPO/branches?per_page=100" --jq '.[].name')
+          for b in $branches; do
+            [ "$b" = "$DEFAULT" ] && { echo "keep    $b (default branch)"; continue; }
+            tip=$(gh api "repos/$REPO/branches/$b" --jq .commit.sha)
+            owner=${REPO%%/*}
+            open=$(gh api "repos/$REPO/pulls?state=open&head=$owner:$b&per_page=100" --jq 'length')
+            if [ "$open" != "0" ]; then echo "keep    $b (has an open pull request)"; continue; fi
+            merged=$(gh api "repos/$REPO/pulls?state=closed&head=$owner:$b&per_page=100" \
+              --jq "[.[] | select(.merged_at != null) | .head.sha] | index(\"$tip\") != null")
+            ahead=$(gh api "repos/$REPO/compare/$DEFAULT...$tip" --jq .ahead_by)
+            if [ "$merged" = "true" ] || [ "$ahead" = "0" ]; then
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "would delete $b"
+              else
+                gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "deleted $b"
+              fi
+            else
+              echo "keep    $b ($ahead commits not merged)"
+            fi
+          done
