@@ -1,0 +1,27 @@
+# Type-checks and runs the unit tests (Vitest) on every pull request and push.
+# The tests use a fake database and fake sign-in, so no secrets or Neon access are needed.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [claude/project-thread-jt9d99]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
