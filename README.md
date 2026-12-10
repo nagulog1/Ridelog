@@ -150,6 +150,15 @@ npm test                      # unit tests (Vitest)
 
 `BETTER_AUTH_SECRET` can be any long random string, for example from `openssl rand -base64 32`. Everything else in `.env.example` is optional: Google and GitHub buttons only show when their keys are set, and without `ORS_API_KEY` place search falls back to Photon and routing is off.
 
+### Tests
+
+`npm test` runs the Vitest unit tests; `npx vitest` keeps them running while you edit. They don't need a `.env`: the API tests swap the database and sign-in for fakes (`backend/__tests__/fakedb.ts`), so they never touch Neon.
+
+- `frontend/src/lib/__tests__/`: ride maths (distance, speed, GPS filtering, hard-brake detection), km/miles formatting, profile stats, splits, best efforts, records, badges, the year view, navigation, the live ride card and weather.
+- `backend/__tests__/`: API routes (sign-in checks, ride validation, quota, ride ownership, usernames, places, cross-site protection) and the rate limiter.
+
+GitHub Actions (`.github/workflows/test.yml`) type-checks and runs them on every pull request.
+
 ## Deploy (Vercel + Neon)
 
 1. Create a Neon project and copy its **pooled** connection string.
