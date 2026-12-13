@@ -7,6 +7,7 @@ import { auth, enabledProviders } from './auth.js';
 import { db, schema } from './db/client.js';
 import { limit } from './limit.js';
 import nav from './nav.js';
+import devices, { deviceRider } from './devices.js';
 
 type Vars = { userId: string };
 const app = new Hono<{ Variables: Vars }>().basePath('/api');
@@ -43,6 +44,9 @@ app.get('/app-auth/start', async (c) => {
 
 // Place search and turn-by-turn routes (backend/nav.ts). Works signed out too, rate limited per IP.
 app.route('/nav', nav);
+
+// RideLog Device pairing and the device's own check-in (backend/devices.ts).
+app.route('/devices', devices);
 
 /* Weather at ride time, looked up by the app from Open-Meteo. Plain numbers only, so nothing else can ride along. */
 const weatherIn = z.object({
@@ -90,19 +94,20 @@ const toSummary = (r: Omit<Row, 'points' | 'pointCount'>) => ({
   ...(r.weather ? { weather: r.weather } : {}),
 });
 
-// Everything below needs a signed-in rider.
-app.use('/rides/*', async (c, next) => {
+// Everything below needs a signed-in rider. A paired RideLog Device (backend/devices.ts) may upload rides with
+// its bearer token, and do nothing else: PUT /api/rides/:id only.
+const rideAuth = async (c: any, next: () => Promise<void>) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!s) return c.json({ error: 'Sign in to sync rides.' }, 401);
-  c.set('userId', s.user.id);
+  if (s) c.set('userId', s.user.id);
+  else {
+    const d = c.req.method === 'PUT' && /^\/api\/rides\/[^/]+$/.test(c.req.path) ? await deviceRider(c.req.header('authorization')) : null;
+    if (!d) return c.json({ error: 'Sign in to sync rides.' }, 401);
+    c.set('userId', d.userId);
+  }
   await next();
-});
-app.use('/rides', async (c, next) => {
-  const s = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!s) return c.json({ error: 'Sign in to sync rides.' }, 401);
-  c.set('userId', s.user.id);
-  await next();
-});
+};
+app.use('/rides/*', rideAuth);
+app.use('/rides', rideAuth);
 // Per rider: reads are cheap, writes are capped harder, bulk import hardest.
 app.on(['GET'], ['/rides', '/rides/*'], limit('rides-read', 300, 60));
 app.on(['PUT', 'PATCH', 'DELETE'], '/rides/*', limit('rides-write', 60, 60));

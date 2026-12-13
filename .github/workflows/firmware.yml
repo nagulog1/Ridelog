@@ -1,0 +1,47 @@
+# Builds the RideLog Device firmware (ESP32-S3) and runs its native tests whenever firmware/ changes.
+# The firmware image is kept as a build artifact (firmware.bin) for 30 days.
+name: Firmware
+
+on:
+  pull_request:
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio
+      - name: Native tests (ride maths against the app's own rides)
+        run: pio test -e native -v
+      - name: Build for the ESP32-S3
+        run: pio run -e ridelog-device
+      - name: Size
+        run: pio run -e ridelog-device -t size | tail -20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ridelog-device-firmware
+          path: |
+            firmware/.pio/build/ridelog-device/firmware.bin
+            firmware/.pio/build/ridelog-device/bootloader.bin
+            firmware/.pio/build/ridelog-device/partitions.bin
+          retention-days: 30

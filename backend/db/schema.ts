@@ -139,3 +139,22 @@ export const place = pgTable('place', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('place_user_idx').on(t.userId, t.createdAt)]);
+
+/* RideLog Device (the standalone handlebar unit in firmware/). A rider pairs one with a 6-digit code shown on the
+   Profile page; the device then uploads rides with a bearer token. Only SHA-256 hashes of codes and tokens are kept. */
+export const device = pgTable('device', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: text('name').notNull().default('RideLog Device'),
+  tokenHash: text('token_hash').notNull().unique(),
+  firmware: text('firmware'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+}, (t) => [index('device_user_idx').on(t.userId)]);
+
+/* Pairing codes: one live code per rider, valid for 10 minutes, deleted when used. */
+export const devicePairCode = pgTable('device_pair_code', {
+  codeHash: text('code_hash').primaryKey(),
+  userId: text('user_id').notNull().unique().references(() => user.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
