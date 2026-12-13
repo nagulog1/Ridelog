@@ -12,7 +12,10 @@ vi.mock('../auth.js', () => ({
   auth: { api: { getSession: vi.fn(async () => h.session), signInSocial: vi.fn() }, handler: vi.fn(async () => new Response('{}')) },
   enabledProviders: ['google', 'github'],
 }));
-vi.mock('../limit.js', () => ({ limit: () => async (_c: unknown, next: () => Promise<void>) => next() }));
+vi.mock('../limit.js', () => ({
+  limit: () => async (_c: unknown, next: () => Promise<void>) => next(),
+  limitAll: () => async (_c: unknown, next: () => Promise<void>) => next(),
+}));
 
 const { default: app, preview } = await import('../app.js');
 const db = () => h.fake as ReturnType<typeof fakeDb>;

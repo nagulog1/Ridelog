@@ -43,6 +43,13 @@
       "when": 1796708800000,
       "tag": "0005_friends_places",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0006_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -37,3 +37,10 @@ export const limit = (name: string, max: number, windowS: number) => async (c: C
   if (wait) return c.json({ error: 'Too many requests. Try again in a moment.' }, 429, { 'retry-after': String(wait) });
   await next();
 };
+
+/** Middleware: at most `max` requests per `windowS` seconds across everyone (a cap on top of per-IP limits). */
+export const limitAll = (name: string, max: number, windowS: number) => async (c: Context, next: Next) => {
+  const wait = await hit(`${name}:all`, max, windowS);
+  if (wait) return c.json({ error: 'Too many requests. Try again in a moment.' }, 429, { 'retry-after': String(wait) });
+  await next();
+};
