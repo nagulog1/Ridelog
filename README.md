@@ -190,4 +190,4 @@ A hard brake is a speed loss of at least 3.4 m/s² (about 0.35 g, or 12 km/h in 
 
 ## Demo rides
 
-The demo ride and the two sample rides follow real streets in Munich. Their routes are baked into `frontend/src/lib/demo-routes.json` from OpenStreetMap data (© OpenStreetMap contributors, ODbL), routed with the free OSRM bike router at routing.openstreetmap.de. To change the loops, edit the waypoints in `scripts/bake-demo-routes.mjs` and run `npm run bake:routes`.
+The demo ride and the two sample rides follow real streets in Chennai. Their routes are baked into `frontend/src/lib/demo-routes.json` from OpenStreetMap data (© OpenStreetMap contributors, ODbL), routed with the free OSRM bike router at routing.openstreetmap.de. To change the loops, edit the waypoints in `scripts/bake-demo-routes.mjs` and run `npm run bake:routes`.

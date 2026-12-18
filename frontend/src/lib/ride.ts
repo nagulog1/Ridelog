@@ -90,7 +90,7 @@ export function newId(t = Date.now()) {
 }
 
 /* ---------- demo ride simulator ---------- */
-/* Demo and sample rides follow real Munich streets, baked from OpenStreetMap by scripts/bake-demo-routes.mjs.
+/* Demo and sample rides follow real Chennai streets, baked from OpenStreetMap by scripts/bake-demo-routes.mjs.
    The rider slows for corners, waits at some lights and brakes hard at a few junctions. */
 type DemoRoute = { name: string; line: [number, number][]; turns: number[] };
 export type Sim = { fixes: Fix[]; motion: { t: number; mag: number }[]; end: number };

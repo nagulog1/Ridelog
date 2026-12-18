@@ -1,14 +1,14 @@
-// Bakes the demo and sample rides' routes along real Munich streets, so they follow roads on the map.
+// Bakes the demo and sample rides' routes along real Chennai streets, so they follow roads on the map.
 // Uses the free OSRM bike router run by FOSSGIS (routing.openstreetmap.de, OpenStreetMap data, ODbL).
 // Run: node scripts/bake-demo-routes.mjs   (writes frontend/src/lib/demo-routes.json)
 import { writeFileSync } from 'node:fs';
 
 // Each loop starts and ends at the same place. Waypoints are [lng, lat].
 const loops = [
-  { name: 'Isar and Haidhausen', via: [[11.5755, 48.1372], [11.5898, 48.1452], [11.6046, 48.1350], [11.6025, 48.1183], [11.5798, 48.1158], [11.5612, 48.1255], [11.5755, 48.1372]] },
-  { name: 'Englischer Garten', via: [[11.5803, 48.1446], [11.5921, 48.1530], [11.6005, 48.1655], [11.5866, 48.1745], [11.5726, 48.1631], [11.5677, 48.1517], [11.5803, 48.1446]] },
-  { name: 'Westend and Nymphenburg', via: [[11.5582, 48.1405], [11.5385, 48.1428], [11.5040, 48.1575], [11.5220, 48.1640], [11.5465, 48.1555], [11.5650, 48.1500], [11.5582, 48.1405]] },
-  { name: 'Sendling and Thalkirchen', via: [[11.5612, 48.1255], [11.5435, 48.1160], [11.5490, 48.0985], [11.5660, 48.0950], [11.5765, 48.1085], [11.5725, 48.1210], [11.5612, 48.1255]] },
+  { name: 'Marina and Mylapore', via: [[80.2827, 13.0500], [80.2797, 13.0360], [80.2697, 13.0339], [80.2610, 13.0430], [80.2690, 13.0560], [80.2827, 13.0500]] },
+  { name: 'Adyar and Besant Nagar', via: [[80.2570, 13.0067], [80.2660, 13.0002], [80.2717, 12.9990], [80.2595, 12.9830], [80.2440, 12.9950], [80.2410, 13.0170], [80.2570, 13.0067]] },
+  { name: 'T Nagar and Nungambakkam', via: [[80.2340, 13.0410], [80.2420, 13.0600], [80.2510, 13.0590], [80.2480, 13.0410], [80.2240, 13.0300], [80.2340, 13.0410]] },
+  { name: 'Anna Nagar and Kilpauk', via: [[80.2101, 13.0870], [80.2200, 13.0920], [80.2400, 13.0830], [80.2250, 13.0760], [80.2050, 13.0750], [80.2101, 13.0870]] },
 ];
 
 const R = 6371000, rad = x => x * Math.PI / 180;
