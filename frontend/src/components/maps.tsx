@@ -26,7 +26,7 @@ export function cssColor(v: string) {
   const cx = document.createElement('canvas').getContext('2d'); if (!cx) return c;
   cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b] = cx.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${g}, ${b})`;
 }
-export function makeMap(el: HTMLElement, center: LngLatLike = [11.5755, 48.1372], zoom = 13) {
+export function makeMap(el: HTMLElement, center: LngLatLike = [80.2707, 13.0475], zoom = 13) {
   const map = new maplibregl.Map({ container: el, style: isDark() ? DARK : LIGHT, center, zoom, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   // Keep the map credit folded into its (i) button so it never sits on top of the legend; tap it to read.
